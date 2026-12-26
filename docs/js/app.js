@@ -1,0 +1,389 @@
+// 넷이 전한 복음서 — 웹앱 프로토타입
+// 데이터: data/ko.json, data/ko-easy.json(쉬운말), data/en.json (형식은 ../gospel-out-of-four/data/README.md)
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ── 설정 ────────────────────────────────────────────────
+const DEFAULTS = { lang: 'ko', ver: 'easy', god: '하나님', bap: '세례', red: true, flow: false, size: 0, font: 'sans', theme: 'auto' };
+const SIZES = [0.85, 0.92, 1, 1.1, 1.22, 1.36, 1.52];
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('gof.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('gof.' + k, JSON.stringify(v)); } catch { /* 저장할 수 없는 환경 */ } },
+};
+const S = { ...DEFAULTS, ...store.get('settings', {}) };
+const save = () => store.set('settings', S);
+
+const UI = {
+  ko: {
+    toc: '목차', settings: '설정', terms: '한국어', ver: '본문', std: '전통', easy: '쉬운말', verHint: '쉬운말은 청소년과 새신자를 위한 본문, 전통은 교회에서 써 온 말을 살린 본문입니다.',
+    godTerm: '하나님 / 하느님', bapTerm: '세례 / 침례', display: '본문 표시', red: '예수님 말씀을 붉은 글자로', flow: '문단으로 이어 보기', type: '글자', size: '크기', font: '글꼴',
+    sans: '고딕', serif: '명조', theme: '화면', auto: '자동', light: '밝게', dark: '어둡게',
+    prev: '이전', next: '다음', source: '출처', note: '출처와 각주', part: n => (n ? `${n}부` : ''),
+    guide: '이 앱에서 쓰는 표시', loading: '불러오는 중…', error: '본문을 불러오지 못했습니다.',
+    fn: { s: '사본', t: '전승', n: '병행', h: '해설', m: '단위', w: '낱말', a: '설명' },
+  },
+  en: {
+    toc: 'Contents', settings: 'Settings', terms: 'Korean', ver: 'Text', std: 'Traditional', easy: 'Easy', verHint: 'Easy: Korean in plainer words. Traditional: the vocabulary long used in Korean churches.',
+    godTerm: '하나님 / 하느님', bapTerm: '세례 / 침례',
+    display: 'Text', red: 'Words of Jesus in red', flow: 'Flowing paragraphs', type: 'Type', size: 'Size', font: 'Font',
+    sans: 'Sans', serif: 'Serif', theme: 'Theme', auto: 'Auto', light: 'Light', dark: 'Dark',
+    prev: 'Previous', next: 'Next', source: 'Source', note: 'Sources and notes', part: n => (n ? `Part ${n}` : ''),
+    guide: 'Marks used in this app', loading: 'Loading…', error: 'Could not load the text.',
+    fn: { s: 'Manuscripts', t: 'Tradition', n: 'Parallel', h: 'Note', m: 'Measure', w: 'Word', a: 'Note' },
+  },
+};
+const BOOK = { ko: { MAT: '마', MRK: '막', LUK: '눅', JHN: '요' }, en: { MAT: 'Matt', MRK: 'Mark', LUK: 'Luke', JHN: 'John' } };
+const GUIDE = {
+  ko: [
+    ['<span class="j">"붉은 글자"</span>', '예수님의 말씀. 설정에서 끌 수 있습니다.'],
+    ['<span class="mark">◦</span> <span class="mark fn">※</span>', '절 끝의 기호. 누르면 그 절의 출처가 펼쳐집니다. ※는 각주도 있는 절입니다.'],
+    ['<span class="tr">점선 밑줄</span>', '공인본문(TR)에는 있지만 이 판이 따른 그리스어 본문(SBLGNT)에는 없는 말. 지운 글이 아니라 본문입니다.'],
+    ['<span class="trad-b">〚</span>글자<span class="trad-b">〛</span>', '가장 오래된 사본들에는 없지만, 교회가 예부터 성경 본문으로 읽어 온 대목.'],
+    ['[글자]', '여러 복음서를 엮으면서 앞뒤가 이어지도록 넣은 말.'],
+    ['애굽<span class="gloss">(이집트)</span>', '개역성경의 이름 뒤에 요즘 널리 쓰는 이름을 덧붙인 것.'],
+  ],
+  en: [
+    ['<span class="j">"Red letters"</span>', 'Words of Jesus. This can be turned off in Settings.'],
+    ['<span class="mark">◦</span> <span class="mark fn">※</span>', 'The mark at the end of a verse. Tap it to see where the verse comes from. ※ means the verse also has a note.'],
+    ['<span class="tr">Dotted underline</span>', 'Words found in the Textus Receptus but not in the Greek text this edition follows (SBLGNT). They are part of the text, not deletions.'],
+    ['<span class="trad-b">〚</span>words<span class="trad-b">〛</span>', 'Passages absent from the earliest manuscripts but long read by the church as Scripture.'],
+    ['[words]', 'Words supplied to join the Gospels together.'],
+  ],
+};
+
+const GUIDE_EASY = [
+  ['구유<span class="gloss">(여물통)</span>', '낱말의 풀이나 다른 이름을 덧붙인 것. 어려운 말은 처음 나오는 곳의 ※에도 풀이가 있습니다.'],
+];
+
+// ── 데이터 ──────────────────────────────────────────────
+// 이름(key)은 'ko', 'ko-easy', 'en'. 화면의 말과 글꼴은 앞의 두 글자(base)를 따른다.
+const base = k => k.slice(0, 2);
+const DATA = {};      // key → json
+const INDEX = {};     // key → { secs: Map(id → {sec, part}), verses: Set }
+let ORDER = [];       // ['preface', '0.1', '0.2', …]
+
+async function load(lang) {
+  if (DATA[lang]) return;
+  const r = await fetch(`data/${lang}.json`);
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  const secs = new Map(), verses = new Set();
+  for (const part of d.parts) for (const sec of part.sections) {
+    secs.set(sec.id, { sec, part });
+    for (const v of sec.verses) verses.add(v.id);
+  }
+  DATA[lang] = d; INDEX[lang] = { secs, verses };
+  if (!ORDER.length) ORDER = ['preface', ...secs.keys()];
+}
+// 주소: #s5-12(단락), #s5-12-v4(절), #preface(엮은이의 말). 글자, 숫자, 붙임표만 쓴다.
+const href = (id, v) => '#' + (id === 'preface' ? id : 's' + id.replace('.', '-') + (v ? '-v' + v : ''));
+const koKey = () => (S.ver === 'easy' ? 'ko-easy' : 'ko');
+const langs = () => ({ both: [koKey(), 'en'], en: ['en'] }[S.lang] ?? [koKey()]);
+const uiLang = () => (S.lang === 'en' ? 'en' : 'ko');
+const T = () => UI[uiLang()];
+
+// ── 본문 표시를 HTML로 ──────────────────────────────────
+const terms = s => s.replace(/\{([^{}]+)\}/g, (_, w) => ({ '하나님': S.god, '세례': S.bap }[w] ?? w));
+
+// == == 묶음이 문장마다, 절마다 따로 있으므로, 잇닿은 묶음은 하나로 보고 겹대괄호를 처음과 끝에만 둔다.
+function tradPlan(verses) {
+  const flat = verses.map(v => v.text.replace(/\[\^\w+\]|[«»]/g, '')).join(' ');
+  const open = [], close = [];
+  let i = 0;
+  for (const m of flat.matchAll(/==/g)) (i++ % 2 ? close : open).push(m.index);
+  const skipOpen = new Set(), skipClose = new Set();
+  for (let k = 0; k + 1 < open.length; k++) {
+    if (!flat.slice(close[k] + 2, open[k + 1]).trim()) { skipClose.add(k); skipOpen.add(k + 1); }
+  }
+  return { n: 0, skipOpen, skipClose };
+}
+
+const TOKEN = /«|»|~~|==|\[\^(\w+)\]|\{([^{}]+)\}|\(([^()]*)\)|[^«»~=[{(]+|[\s\S]/g;
+function markup(raw, lang, plan) {
+  let j = false, tr = false, html = '';
+  const notes = [];
+  const wrap = s => { const c = [j && 'j', tr && 'tr'].filter(Boolean).join(' '); return c ? `<span class="${c}">${s}</span>` : s; };
+  let trad = false;
+  for (const m of raw.matchAll(TOKEN)) {
+    const t = m[0];
+    if (t === '«') j = true;
+    else if (t === '»') j = false;
+    else if (t === '~~') tr = !tr;
+    else if (t === '==') {
+      if (!trad) { if (!plan.skipOpen.has(plan.n)) html += '<span class="trad-b">〚</span>'; }
+      else { if (!plan.skipClose.has(plan.n)) html += '<span class="trad-b">〛</span>'; plan.n++; }
+      trad = !trad;
+    }
+    else if (m[1]) notes.push(m[1]);
+    else if (m[2] !== undefined) html += wrap(esc(terms(t)));
+    else if (m[3] !== undefined && base(lang) === 'ko') html += `<span class="gloss${j ? ' j' : ''}">${esc(terms(t))}</span>`;
+    else html += wrap(esc(t));
+  }
+  return { html, notes };
+}
+
+const refText = (refs, lang) => refs.map(r => `${BOOK[base(lang)][r.book]} ${r.chapter}:${r.verse}${r.verseEnd ? '-' + r.verseEnd : ''}`).join('; ');
+
+function noteText(s, lang) {
+  return esc(terms(s))
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/(?<![:\d])\b(\d+\.\d+)(?:\.(\d+))?\b/g, (m, sec, v) =>
+      INDEX[lang].secs.has(sec) ? `<a href="${href(sec, v)}">${m}</a>` : m);
+}
+
+function verseHTML(v, lang, plan, lead = '') {
+  const { html, notes } = markup(v.text, lang, plan);
+  const t = UI[base(lang)], d = DATA[lang];
+  const fns = notes.map(k => d.notes[k]).filter(Boolean);
+  const body = `<span><b>${t.source}</b>${esc(refText(v.refs, lang))}</span>` +
+    fns.map(f => `<span><b>${t.fn[f.type] ?? t.fn.a}</b>${noteText(f.text, lang)}</span>`).join('');
+  return `${lead}${html}\u2060<button class="mark${fns.length ? ' fn' : ''}" aria-expanded="false" aria-label="${t.note}" title="${t.note}">${fns.length ? '※' : '◦'}</button>` +
+    `<span class="note" lang="${base(lang)}" hidden>${body}</span>`;
+}
+
+// ── 화면 ────────────────────────────────────────────────
+function sectionHTML(id) {
+  const L = langs(), main = L[0];
+  const { sec, part } = INDEX[main].secs.get(id);
+  const head = `<p class="part">${[UI[uiLang()].part(part.n), esc(terms(part.title))].filter(Boolean).join(' · ')}</p>` +
+    `<h1 lang="${base(main)}"><span class="sid">${id}</span>${esc(terms(sec.title))}` +
+    (L[1] ? `<span class="sub" lang="en">${esc(INDEX.en.secs.get(id).sec.title)}</span>` : '') + '</h1>';
+
+  // 절 단위(기본값): 절마다 한 줄. 한영 대조는 늘 이 모양이다.
+  if (L.length === 2 || !S.flow) {
+    const secs = L.map(l => INDEX[l].secs.get(id).sec), plans = secs.map(s => tradPlan(s.verses));
+    return head + sec.verses.map((v, i) =>
+      `<div class="pv v" data-n="${v.n}"><div class="pv-n">${v.n}</div><div>` +
+      L.map((l, k) => `<p lang="${base(l)}">${verseHTML(secs[k].verses[i], l, plans[k])}</p>`).join('') + '</div></div>').join('');
+  }
+  // 문단으로 이어 보기(옵션)
+  const plan = tradPlan(sec.verses);
+  let cont = false;   // 앞 문단에서 말이 끝나지 않았으면, 새 문단 첫머리에 여는 따옴표를 다시 붙인다
+  return head + `<div lang="${base(main)}">` + sec.paragraphs.map(p => {
+    const vs = sec.verses.slice(p.from - 1, p.to);
+    const html = vs.map((v, i) => {
+      const q = cont && i === 0 ? (v.text.startsWith('«') ? '<span class="j">"</span>' : '"') : '';
+      return `<span class="v" data-n="${v.n}">${verseHTML(v, main, plan, `<sup class="vn">${v.n}</sup>${q}`)}</span>`;
+    }).join(' ');
+    cont = !!p.speechContinues;
+    return `<p>${html}</p>`;
+  }).join('') + '</div>';
+}
+
+function prefaceHTML() {
+  const inline = s => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return langs().map(l => {
+    const d = DATA[l], p = d.preface, sig = base(l) === 'ko' ? [p.date, p.signature] : [p.signature, p.date];
+    return `<div class="preface" lang="${base(l)}"><p class="part">${esc(d.title)} · ${esc(d.subtitle)}</p><h1>${esc(p.title)}</h1>` +
+      p.paragraphs.map(x => `<p>${inline(x)}</p>`).join('') + sig.map(x => `<p class="sig">${inline(x)}</p>`).join('') +
+      `<h2>${UI[base(l)].guide}</h2><ul class="legend">${[...GUIDE[base(l)], ...(l === 'ko-easy' ? GUIDE_EASY : [])].map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul></div>`;
+  }).join('');
+}
+
+const titleOf = (id, lang = langs()[0]) =>
+  id === 'preface' ? DATA[lang].preface.title : `${id} ${terms(INDEX[lang].secs.get(id).sec.title)}`;
+
+let current = null;
+function route() {
+  const m = location.hash.match(/^#(?:(preface)|s(\d+)-(\d+)(?:-v(\d+))?)$/);
+  let id = m && (m[1] ?? `${m[2]}.${m[3]}`);
+  if (!ORDER.includes(id)) id = ORDER.includes(store.get('last')) ? store.get('last') : '0.1';
+  return { id, verse: m?.[4] };
+}
+
+function render(dir = 0) {
+  const { id, verse } = route();
+  const page = $('#page'), i = ORDER.indexOf(id), t = T();
+  current = id; store.set('last', id);
+  page.innerHTML = id === 'preface' ? prefaceHTML() : sectionHTML(id);
+  page.className = 'page' + (dir > 0 ? ' in-next' : dir < 0 ? ' in-prev' : '');
+
+  const prev = ORDER[i - 1], next = ORDER[i + 1];
+  $('#pager').innerHTML =
+    (prev ? `<a class="prev" href="${href(prev)}"><small>‹ ${t.prev}</small><span>${esc(titleOf(prev))}</span></a>` : '') +
+    (next ? `<a class="next" href="${href(next)}"><small>${t.next} ›</small><span>${esc(titleOf(next))}</span></a>` : '');
+  $('#edgePrev').disabled = !prev; $('#edgeNext').disabled = !next;
+  $('#barTitle').textContent = titleOf(id);
+  const d = DATA[langs()[0]];
+  document.title = `${titleOf(id)} — ${d.title}`;
+  $('#foot').innerHTML = `${esc(d.title)}${d.edition === 'easy' ? ' (쉬운말)' : d.lang === 'ko' ? ' (전통)' : ''} v${esc(d.version)}<br>© 2026 ${esc(d.author)} · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">${esc(d.license)}</a>`;
+
+  const hit = verse && $(`.v[data-n="${verse}"]`, page);
+  if (hit) { hit.classList.add('hit'); hit.scrollIntoView({ block: 'center' }); }
+  else window.scrollTo(0, 0);
+  saveSpot();
+}
+
+// 읽던 자리: 상단 막대 바로 아래에 있는 절(n)과, 그 절을 얼마나 지나왔는지(f, 0~1).
+// 비율로 적으므로 글자 크기나 화면 너비가 달라져도 같은 절로 돌아온다. 엮은이의 말에는 절이 없어 글 전체에 대한 비율을 적는다.
+let spotReady = false;
+const barBottom = () => $('.bar').getBoundingClientRect().bottom + 8;
+function saveSpot() {
+  if (!spotReady) return;
+  const line = barBottom(), page = $('#page');
+  const v = scrollY > 8 && $$('.v', page).find(x => x.getBoundingClientRect().bottom > line);
+  const r = (v || page).getBoundingClientRect();
+  store.set('spot', { id: current, n: v ? v.dataset.n : null, f: scrollY > 8 ? Math.max(0, (line - r.top) / r.height) : 0 });
+}
+function restoreSpot() {
+  const s = store.get('spot');
+  if (!s || s.id !== current || route().verse || !(s.f > 0 || s.n)) return;
+  const el = s.n ? $(`.v[data-n="${s.n}"]`, $('#page')) : $('#page');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  scrollTo(0, scrollY + r.top + s.f * r.height - barBottom());
+}
+
+function go(delta) {
+  const id = ORDER[ORDER.indexOf(current) + delta];
+  if (id) location.hash = href(id);
+}
+
+function buildToc() {
+  const lang = langs()[0], d = DATA[lang], t = T();
+  const link = (id, n, title) => `<a href="${href(id)}"${id === current ? ' aria-current="page"' : ''}><i>${n}</i><span>${esc(title)}</span></a>`;
+  $('#tocHead').textContent = t.toc;
+  $('#tocBody').innerHTML = link('preface', '·', d.preface.title) + d.parts.map(p => {
+    const open = p.sections.some(s => s.id === current);
+    return `<details${open ? ' open' : ''}><summary><i>${p.n}</i><span>${esc(terms(p.title))}</span></summary>` +
+      p.sections.map(s => link(s.id, s.id, terms(s.title))).join('') + '</details>';
+  }).join('');
+}
+
+function applySettings() {
+  const r = document.documentElement;
+  r.dataset.theme = S.theme; r.dataset.font = S.font; r.dataset.red = S.red ? 'on' : 'off';
+  // 명조는 기기에 한글 명조체가 없을 수 있으므로(아이폰 등) 웹 글꼴을 쓴다. 명조를 고를 때에만 불러온다.
+  if (S.font === 'serif' && !$('#serifFont')) {
+    const l = document.createElement('link');
+    l.id = 'serifFont'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap';
+    document.head.append(l);
+  }
+  r.style.setProperty('--size', SIZES[S.size + 2]);
+  r.lang = uiLang();
+  const t = T();
+  $$('[data-t]').forEach(el => { el.textContent = t[el.dataset.t]; });
+  $('[data-t="red"]').insertAdjacentHTML('beforeend', '<i class="swatch"></i>');
+  $$('#langSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === S.lang));
+  $$('[data-set]').forEach(el => {
+    if (el.type === 'checkbox') el.checked = !!S[el.dataset.set];
+    else $$('button', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[el.dataset.set]));
+  });
+  $('#sizeOut').textContent = Math.round(SIZES[S.size + 2] * 100) + '%';
+  $('#termBox').hidden = S.lang === 'en';
+  $('#tocBtn').setAttribute('aria-label', t.toc); $('#setBtn').setAttribute('aria-label', t.settings);
+  $('#edgePrev').setAttribute('aria-label', t.prev); $('#edgeNext').setAttribute('aria-label', t.next);
+  const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  $('meta[name="theme-color"]').content = dark ? '#17161a' : '#faf8f3';
+}
+
+async function refresh(dir = 0) {
+  try {
+    await Promise.all(langs().map(load));
+    applySettings(); render(dir);
+  } catch (e) {
+    console.error(e);
+    $('#page').innerHTML = `<p class="loading">${T().error}</p>`;
+  }
+}
+
+// ── 조작 ────────────────────────────────────────────────
+// 절 끝의 기호: 출처와 각주를 펼치고 접는다
+$('#page').addEventListener('click', e => {
+  const b = e.target.closest('.mark');
+  if (!b) return;
+  const note = b.nextElementSibling, open = note.hidden;
+  note.hidden = !open; b.setAttribute('aria-expanded', open);
+});
+
+let lastIndex = -1;
+addEventListener('hashchange', () => {
+  if (langs().some(l => !DATA[l])) return;   // 아직 불러오는 중이면, 다 불러온 뒤에 그린다
+  const i = ORDER.indexOf(route().id);
+  const dir = lastIndex < 0 || i === lastIndex ? 0 : i > lastIndex ? 1 : -1;
+  lastIndex = i;
+  $$('dialog[open]').forEach(d => d.close());
+  render(dir);
+});
+
+$('#edgePrev').addEventListener('click', () => go(-1));
+$('#edgeNext').addEventListener('click', () => go(1));
+addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || $('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+
+// 좌우로 밀기: 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전
+let touch = null;
+addEventListener('touchstart', e => {
+  touch = e.touches.length === 1 && !$('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+}, { passive: true });
+addEventListener('touchend', e => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y, dt = Date.now() - touch.t;
+  touch = null;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || dt > 700 || String(getSelection())) return;
+  go(dx < 0 ? 1 : -1);
+}, { passive: true });
+addEventListener('touchcancel', () => { touch = null; });
+
+// 목차와 설정
+$('#tocBtn').addEventListener('click', () => {
+  buildToc(); $('#toc').showModal();
+  $('#tocBody [aria-current]')?.scrollIntoView({ block: 'center' });
+});
+$('#setBtn').addEventListener('click', () => $('#settings').showModal());
+$$('dialog').forEach(d => d.addEventListener('click', e => {
+  if (e.target === d || e.target.closest('[data-close]')) d.close();
+}));
+
+$('#langSeg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.lang === S.lang) return;
+  S.lang = b.dataset.lang; save(); refresh();
+});
+$('#settings').addEventListener('click', e => {
+  const b = e.target.closest('.seg button');
+  if (!b) return;
+  const seg = b.parentElement;
+  if (seg.dataset.step) S.size = Math.max(-2, Math.min(4, S.size + +b.dataset.d));
+  else S[seg.dataset.set] = b.dataset.v;
+  save(); applySettings();
+  if (seg.dataset.set === 'ver') keepScroll(refresh);
+  if (['god', 'bap'].includes(seg.dataset.set)) keepScroll(render);
+});
+$('#settings').addEventListener('change', e => {
+  const k = e.target.dataset.set;
+  if (!k) return;
+  S[k] = e.target.checked; save(); applySettings();
+  if (k === 'flow') keepScroll(render);
+});
+async function keepScroll(fn) { const y = scrollY; await fn(); scrollTo(0, y); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings);
+
+applySettings();
+history.scrollRestoration = 'manual';   // 자리는 restoreSpot()이 되돌린다
+refresh().then(() => {
+  lastIndex = ORDER.indexOf(current);
+  // 글꼴이 늦게 오면 줄이 밀린다. 읽는 사람이 손대기 전까지(길어도 5초) 높이가 바뀔 때마다 자리를 다시 맞춘다.
+  const ro = new ResizeObserver(restoreSpot), ev = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'hashchange'];
+  const settle = () => { if (spotReady) return; spotReady = true; ro.disconnect(); ev.forEach(e => removeEventListener(e, settle, true)); };
+  restoreSpot();
+  ro.observe($('#page'));
+  ev.forEach(e => addEventListener(e, settle, { capture: true, passive: true }));
+  setTimeout(settle, 5000);
+});
+// 멈추면 저장한다. 닫히는 순간에는 화면 폭이 달라져 있을 수 있으므로, 아직 저장하지 못한 움직임이 있을 때만 저장한다.
+let spotTimer = 0, spotWidth = innerWidth;
+const flushSpot = () => {
+  if (!spotTimer) return;
+  clearTimeout(spotTimer); spotTimer = 0;
+  if (innerWidth === spotWidth) saveSpot();
+};
+addEventListener('scroll', () => { clearTimeout(spotTimer); spotWidth = innerWidth; spotTimer = setTimeout(flushSpot, 200); }, { passive: true });
+addEventListener('pagehide', flushSpot);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSpot(); });

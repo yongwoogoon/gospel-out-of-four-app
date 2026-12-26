@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "넷이 전한 복음서",
+  "short_name": "넷이 전한 복음서",
+  "description": "마태·마가·누가·요한복음을 한 편의 글로 엮은 사복음서 조화본",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf8f3",
+  "theme_color": "#faf8f3",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
