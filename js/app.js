@@ -400,6 +400,8 @@ async function seek() {
 }
 
 function openFind(focus = true) {
+  // 읽던 자리를 여기서 적어 둔다. 앱을 열자마자 찾으면 아직 저장된 자리가 없거나 예전 자리이다.
+  if ($('#back').hidden) { spotReady = true; saveSpot(); origin = store.get('spot'); }
   $('#find').showModal();
   if (focus) { $('#findInput').focus(); $('#findInput').select(); }
   else $('#findBody').focus({ preventScroll: true });       // 결과를 다시 볼 때는 자판을 띄우지 않는다
@@ -410,7 +412,6 @@ function visit(hash) {
   else location.hash = hash;
 }
 function jump(id, ids = [id]) {
-  if ($('#back').hidden) origin = store.get('spot');
   found = { hash: href(secOf(id), nOf(id)), ids };
   $('#back').hidden = false;
   visit(found.hash);
