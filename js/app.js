@@ -21,6 +21,9 @@ const UI = {
     godTerm: '하나님 / 하느님', bapTerm: '세례 / 침례', display: '본문 표시', red: '예수님 말씀을 붉은 글자로', flow: '문단으로 이어 보기', type: '글자', size: '크기', font: '글꼴',
     sans: '고딕', serif: '명조', theme: '화면', auto: '자동', light: '밝게', dark: '어둡게',
     prev: '이전', next: '다음', source: '출처', note: '출처와 각주', part: n => (n ? `${n}부` : ''),
+    app: '앱처럼 쓰기', install: '홈 화면에 추가하는 방법', installTitle: '앱처럼 쓰는 방법', installLead: '홈 화면에 추가하면 주소창 없이 앱처럼 열립니다.',
+    ios: '아이폰·아이패드', android: '안드로이드', installNow: '바로 설치', never: '다시는 보지 않기', close: '닫기',
+    inApp: '지금은 다른 앱 안에서 열려 있어 추가할 수 없을 수 있습니다. 메뉴에서 사파리나 크롬으로 연 뒤에 따라 해 주세요.',
     guide: '이 앱에서 쓰는 표시', loading: '불러오는 중…', error: '본문을 불러오지 못했습니다.',
     fn: { s: '사본', t: '전승', n: '병행', h: '해설', m: '단위', w: '낱말', a: '설명' },
   },
@@ -30,8 +33,28 @@ const UI = {
     display: 'Text', red: 'Words of Jesus in red', flow: 'Flowing paragraphs', type: 'Type', size: 'Size', font: 'Font',
     sans: 'Sans', serif: 'Serif', theme: 'Theme', auto: 'Auto', light: 'Light', dark: 'Dark',
     prev: 'Previous', next: 'Next', source: 'Source', note: 'Sources and notes', part: n => (n ? `Part ${n}` : ''),
+    app: 'Use as an app', install: 'How to add to the home screen', installTitle: 'Use it like an app', installLead: 'Add it to your home screen and it opens like an app, without the address bar.',
+    ios: 'iPhone · iPad', android: 'Android', installNow: 'Install now', never: 'Don’t show again', close: 'Close',
+    inApp: 'This page is open inside another app, where adding may not work. Open it in Safari or Chrome first.',
     guide: 'Marks used in this app', loading: 'Loading…', error: 'Could not load the text.',
     fn: { s: 'Manuscripts', t: 'Tradition', n: 'Parallel', h: 'Note', m: 'Measure', w: 'Word', a: 'Note' },
+  },
+};
+const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+const STEPS = {
+  ko: {
+    ios: [`<b>사파리</b>에서 공유 단추 ${SHARE}를 누릅니다.<small>보이지 않으면 ⋯ 단추를 먼저 누르세요.</small>`,
+      '<b>홈 화면에 추가</b>를 누릅니다.<small>보이지 않으면 목록을 아래로 내리거나 더 보기를 누르세요.</small>',
+      '<b>추가</b>를 누릅니다.<small>‘웹 앱으로 열기’가 보이면 켜 두세요.</small>'],
+    android: ['<b>크롬</b>에서 오른쪽 위의 ⋮ 단추를 누릅니다.<small>삼성 인터넷은 ☰ 단추를 누르고 ‘현재 페이지 추가’를 고르세요.</small>',
+      '<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누릅니다.', '<b>설치</b> 또는 <b>추가</b>를 누릅니다.'],
+  },
+  en: {
+    ios: [`In <b>Safari</b>, tap the Share button ${SHARE}.<small>If you don’t see it, tap ⋯ first.</small>`,
+      'Tap <b>Add to Home Screen</b>.<small>If you don’t see it, scroll down or tap More.</small>',
+      'Tap <b>Add</b>.<small>If you see “Open as Web App,” leave it on.</small>'],
+    android: ['In <b>Chrome</b>, tap ⋮ at the top right.<small>In Samsung Internet, tap ☰ and choose “Add page to.”</small>',
+      'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Tap <b>Install</b> or <b>Add</b>.'],
   },
 };
 const BOOK = { ko: { MAT: '마', MRK: '막', LUK: '눅', JHN: '요' }, en: { MAT: 'Matt', MRK: 'Mark', LUK: 'Luke', JHN: 'John' } };
@@ -272,12 +295,30 @@ function applySettings() {
     if (el.type === 'checkbox') el.checked = !!S[el.dataset.set];
     else $$('button', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[el.dataset.set]));
   });
+  drawInstall();
   $('#sizeOut').textContent = Math.round(SIZES[S.size + 2] * 100) + '%';
   $('#termBox').hidden = S.lang === 'en';
   $('#tocBtn').setAttribute('aria-label', t.toc); $('#setBtn').setAttribute('aria-label', t.settings);
   $('#edgePrev').setAttribute('aria-label', t.prev); $('#edgeNext').setAttribute('aria-label', t.next);
   const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('meta[name="theme-color"]').content = dark ? '#17161a' : '#faf8f3';
+}
+
+// ── 홈 화면에 추가하는 방법 ─────────────────────────────
+// 폰이나 태블릿의 브라우저로 열 때마다 보여 주고, '다시는 보지 않기'를 누르면(gof.install) 띄우지 않는다. 설정에서는 언제든 볼 수 있다.
+const UA = navigator.userAgent;
+const DEVICE = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(UA) ? 'android' : null;
+const asApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let os = DEVICE ?? 'ios', installEvent = null;
+function drawInstall() {
+  $('#steps').innerHTML = STEPS[uiLang()][os].map(x => `<li>${x}</li>`).join('');
+  $$('#osSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.os === os));
+  $('#inApp').hidden = !/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(UA);
+  $('#installNow').hidden = !(installEvent && os === 'android');
+  $('#installBox').hidden = asApp();
+}
+function offerInstall() {
+  if (DEVICE && !asApp() && !store.get('install') && !$('dialog[open]')) $('#install').showModal();
 }
 
 async function refresh(dir = 0) {
@@ -341,6 +382,17 @@ $$('dialog').forEach(d => d.addEventListener('click', e => {
   if (e.target === d || e.target.closest('[data-close]')) d.close();
 }));
 
+$('#installOpen').addEventListener('click', () => { $('#settings').close(); $('#install').showModal(); });
+$('#installNever').addEventListener('click', () => { store.set('install', 'never'); $('#install').close(); });
+$('#osSeg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) { os = b.dataset.os; drawInstall(); }
+});
+// 안드로이드 크롬은 설치 창을 바로 띄울 수 있게 해 준다
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; drawInstall(); });
+addEventListener('appinstalled', () => { installEvent = null; store.set('install', 'done'); $('#install').close(); drawInstall(); });
+$('#installNow').addEventListener('click', () => { installEvent?.prompt(); installEvent = null; drawInstall(); });
+
 $('#langSeg').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.dataset.lang === S.lang) return;
@@ -376,6 +428,7 @@ refresh().then(() => {
   ro.observe($('#page'));
   ev.forEach(e => addEventListener(e, settle, { capture: true, passive: true }));
   setTimeout(settle, 5000);
+  offerInstall();
 });
 // 멈추면 저장한다. 닫히는 순간에는 화면 폭이 달라져 있을 수 있으므로, 아직 저장하지 못한 움직임이 있을 때만 저장한다.
 let spotTimer = 0, spotWidth = innerWidth;

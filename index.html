@@ -79,6 +79,25 @@
       <div class="row"><span data-t="theme">화면</span>
         <div class="seg" data-set="theme"><button data-v="auto" data-t="auto">자동</button><button data-v="light" data-t="light">밝게</button><button data-v="dark" data-t="dark">어둡게</button></div></div>
     </section>
+    <section id="installBox">
+      <h3 data-t="app">앱처럼 쓰기</h3>
+      <button class="row link" id="installOpen"><span data-t="install">홈 화면에 추가하는 방법</span><span aria-hidden="true">›</span></button>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="install" class="sheet" aria-labelledby="installTitle">
+  <div class="drawer-head">
+    <strong id="installTitle" data-t="installTitle">앱처럼 쓰는 방법</strong>
+    <button class="x" data-close aria-label="닫기">✕</button>
+  </div>
+  <div class="sheet-body">
+    <p class="install-lead" data-t="installLead">홈 화면에 추가하면 주소창 없이 앱처럼 열립니다.</p>
+    <div class="seg wide" id="osSeg"><button data-os="ios" data-t="ios">아이폰·아이패드</button><button data-os="android" data-t="android">안드로이드</button></div>
+    <p class="install-warn" id="inApp" data-t="inApp" hidden></p>
+    <ol class="steps" id="steps"></ol>
+    <button class="btn main" id="installNow" data-t="installNow" hidden>바로 설치</button>
+    <div class="btns"><button class="btn" id="installNever" data-t="never">다시는 보지 않기</button><button class="btn main" data-close data-t="close">닫기</button></div>
   </div>
 </dialog>
 
