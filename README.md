@@ -23,6 +23,12 @@ node tools/serve.mjs
 3. `node tools/test_find.mjs`를 실행해 찾기를 검사한다. 본문을 고쳐 낱말의 수가 달라졌으면 검사의 숫자도 고친다.
 4. `python tools/build_pages.py`를 실행해 `docs`를 다시 만든다.
 
+## 버전
+
+글 아래에 보이는 `v1.2.1`은 앱의 버전입니다. `tools/build_pages.py`가 마지막으로 올린 것(`origin/main`)과 견주어, 달라진 것이 있으면 끝자리를 하나 올립니다. 앞의 두 자리는 그 파일의 `SERIES`에서 바꿉니다. 역본의 버전은 따로 있으며 `data/*.json`의 `version`에 적혀 있습니다.
+
+앱을 열거나 다른 앱에서 돌아올 때마다 `version.json`을 확인하고, 새 버전이 있으면 스스로 새로 받아 읽던 자리로 돌아옵니다. 창을 열어 두었거나 절을 고르는 중이면 다음에 돌아올 때 받습니다.
+
 ## GitHub Pages(독립 주소)
 
 - 저장소의 Settings → Pages에서 Branch는 `main`, 폴더는 `/docs`로 둔다. `docs`를 다시 만들어 올리면 몇 분 안에 반영된다.

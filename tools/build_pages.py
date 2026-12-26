@@ -2,10 +2,14 @@
 실행: python tools/build_pages.py
 
 앱 파일을 그대로 복사하고, 홈 화면 앱에 필요한 것(pages/의 아이콘과 manifest)을 더한다.
-docs는 만들 때마다 새로 쓰므로 직접 고치지 않는다."""
-import hashlib, re, shutil
+docs는 만들 때마다 새로 쓰므로 직접 고치지 않는다.
+
+앱 버전은 SERIES 뒤에 번호를 붙인 것이다. 마지막으로 올린 것(origin/main)과 내용이 다르면 끝자리가 하나 오르고,
+올리기 전에는 몇 번을 다시 만들어도 같은 번호이다. 앞의 두 자리는 SERIES에서 손으로 바꾼다."""
+import hashlib, json, re, shutil, subprocess
 from pathlib import Path
 
+SERIES = '1.2'
 APP = Path(__file__).resolve().parents[1]
 OUT = APP / 'docs'
 DESC = '마태·마가·누가·요한복음을 한 편의 글로 엮은 사복음서 조화본. 쉬운말과 전통 본문, 영어, 한영 대조로 읽습니다.'
@@ -42,8 +46,22 @@ def stamp(s, name):
 html = stamp(stamp(html, 'css/style.css'), 'js/app.js')
 app = OUT / 'js/app.js'
 app.write_text(stamp(app.read_text('utf-8'), './find.js'), 'utf-8', newline='\n')
+
+# 버전
+def digest(paths): return hashlib.sha256(b''.join(p.relative_to(OUT).as_posix().encode() + p.read_bytes() for p in sorted(paths))).hexdigest()[:12]
+text = digest((OUT / 'data').glob('*.json'))
+build = hashlib.sha256((digest(p for p in OUT.rglob('*') if p.is_file()) + html).encode()).hexdigest()[:12]
+r = subprocess.run(['git', '-C', str(APP), 'show', 'origin/main:docs/version.json'], capture_output=True, text=True, encoding='utf-8')
+last = json.loads(r.stdout) if r.returncode == 0 else {'version': '1.2.0', 'build': ''}     # 1.2.0은 번호를 매기기 전에 올린 판
+series, _, n = last['version'].rpartition('.')
+version = f'{SERIES}.0' if series != SERIES else f'{SERIES}.{int(n) + (last["build"] != build)}'
+mark = '<meta name="app-version" content="">'
+assert html.count(mark) == 1, 'index.html에서 app-version 줄을 찾지 못함'
+html = html.replace(mark, f'<meta name="app-version" content="{version}" data-text="{text}">')
+(OUT / 'version.json').write_text(json.dumps({'version': version, 'build': build}) + '\n', 'utf-8', newline='\n')
+
 (OUT / 'index.html').write_text(html, 'utf-8', newline='\n')
 (OUT / '.nojekyll').write_text('', 'utf-8')      # GitHub가 파일을 가공하지 않고 그대로 내보내게 한다
 
 files = [p for p in OUT.rglob('*') if p.is_file()]
-print(f'{OUT}\n파일 {len(files)}개, {sum(p.stat().st_size for p in files) / 1e6:.1f}MB')
+print(f'{OUT}\n버전 {version} (마지막으로 올린 것 {last["version"]})\n파일 {len(files)}개, {sum(p.stat().st_size for p in files) / 1e6:.1f}MB')

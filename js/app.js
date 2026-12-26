@@ -3,6 +3,9 @@
 
 import { BOOKS, parse, lookup, chapter, plain, words, search, snippet, ranges, remember } from './find.js';
 
+// 올린 판의 번호와 본문 표시. tools/build_pages.py가 적어 넣고, 미리보기에서는 비어 있다.
+const { content: VERSION = '', dataset: { text: T_ = '' } = {} } = document.querySelector('meta[name="app-version"]') ?? {};
+const TEXT = T_ && `?v=${T_}`;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -118,7 +121,7 @@ let ORDER = [];       // ['preface', '0.1', '0.2', …]
 
 async function load(lang) {
   if (DATA[lang]) return;
-  const r = await fetch(`data/${lang}.json`);
+  const r = await fetch(`data/${lang}.json${TEXT}`);
   if (!r.ok) throw new Error(r.status);
   const d = await r.json();
   const secs = new Map(), verses = new Set();
@@ -261,7 +264,7 @@ function render(dir = 0) {
   $('#barTitle').textContent = titleOf(id);
   const d = DATA[langs()[0]];
   document.title = `${titleOf(id)} — ${d.title}`;
-  $('#foot').innerHTML = `${esc(d.title)}${d.edition === 'easy' ? ' (쉬운말)' : d.lang === 'ko' ? ' (전통)' : ''} v${esc(d.version)}<br>© 2026 ${esc(d.author)} · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">${esc(d.license)}</a>`;
+  $('#foot').innerHTML = `${esc(d.title)}${d.edition === 'easy' ? ' (쉬운말)' : d.lang === 'ko' ? ' (전통)' : ''} ${VERSION ? 'v' + esc(VERSION) : '미리보기'}<br>© 2026 ${esc(d.author)} · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">${esc(d.license)}</a>`;
 
   const hit = verse && $(`.v[data-n="${verse}"]`, page);
   if (hit) {
@@ -413,7 +416,7 @@ async function seek() {
     else if (!q) r = `<p class="find-lead">${t.findLead}</p><div class="chips">${t.findTry.map(x => `<button data-q="${x}">${x}</button>`).join('')}</div>`;
     else {
       const p = parse(q);
-      if (p) REFS ??= await fetch('data/references.json').then(x => { if (!x.ok) throw new Error(x.status); return x.json(); });
+      if (p) REFS ??= await fetch(`data/references.json${TEXT}`).then(x => { if (!x.ok) throw new Error(x.status); return x.json(); });
       r = !p ? await findWords(q) : p.type === 'own' ? findOwn(p) : p.type === 'any' ? findAny(p) : findRef(p);
     }
   } catch (e) { console.error(e); r = say(t.error); }
@@ -773,6 +776,26 @@ async function keepScroll(fn) { const y = scrollY; await fn(); scrollTo(0, y); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings);
 
 applySettings();
+// 새 버전 받기. 홈 화면 앱은 닫지 않고 다시 열면 메모리에 남은 옛 화면을 그대로 보여 준다.
+// 그래서 앱을 열거나 돌아올 때마다 올라가 있는 번호를 물어보고, 다르면 새로 받아 읽던 자리로 돌아온다.
+async function update() {
+  if (!VERSION || document.hidden) return;
+  try {
+    const opt = { cache: 'no-store', signal: AbortSignal.timeout?.(5000) };
+    const { version } = await (await fetch(`version.json?t=${Date.now()}`, opt)).json();
+    if (!version || version === VERSION || document.hidden) return;
+    if ($('dialog[open]') || picked.length || !$('#back').hidden) return;       // 무엇을 하는 중이면 다음에 돌아올 때 받는다
+    // 새 번호는 보이는데 화면 파일은 아직 옛것일 수 있다. 되풀이해서 새로 열지 않도록 같은 번호는 10분에 한 번만 받아 본다.
+    let last; try { last = JSON.parse(sessionStorage.getItem('gof.update')); } catch { /* 처음 */ }
+    if (last?.version === version && Date.now() - last.t < 6e5) return;
+    sessionStorage.setItem('gof.update', JSON.stringify({ version, t: Date.now() }));
+    await fetch(location.href, { cache: 'reload' });                            // 브라우저가 간직한 옛 index.html을 새것으로 바꾼다
+    readOn(); flushSpot(); location.reload();
+  } catch { /* 인터넷이 없으면 지금 것으로 읽는다 */ }
+}
+document.addEventListener('visibilitychange', update);
+addEventListener('pageshow', e => { if (e.persisted) update(); });
+
 history.scrollRestoration = 'manual';   // 자리는 restoreSpot()이 되돌린다
 refresh().then(() => {
   lastIndex = ORDER.indexOf(current);
@@ -784,6 +807,7 @@ refresh().then(() => {
   ev.forEach(e => addEventListener(e, settle, { capture: true, passive: true }));
   setTimeout(settle, 5000);
   offerInstall();
+  update();
 });
 // 멈추면 저장한다. 닫히는 순간에는 화면 폭이 달라져 있을 수 있으므로, 아직 저장하지 못한 움직임이 있을 때만 저장한다.
 let spotTimer = 0, spotWidth = innerWidth;
