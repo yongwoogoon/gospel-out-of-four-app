@@ -1,6 +1,8 @@
 // 넷이 전한 복음서 — 웹앱 프로토타입
 // 데이터: data/ko.json, data/ko-easy.json(쉬운말), data/en.json (형식은 ../gospel-out-of-four/data/README.md)
 
+import { BOOKS, parse, lookup, chapter, plain, words, search, snippet } from './find.js';
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,6 +17,9 @@ const store = {
 const S = { ...DEFAULTS, ...store.get('settings', {}) };
 const save = () => store.set('settings', S);
 
+// 숫자로 끝나는 말 뒤의 조사: 막 1:3은, 막 1:4는
+const josa = (s, a, b) => s + (/[2459]$/.test(s) ? b : a);
+
 const UI = {
   ko: {
     toc: '목차', settings: '설정', terms: '한국어', ver: '본문', std: '전통', easy: '쉬운말', verHint: '쉬운말은 청소년과 새신자를 위한 본문, 전통은 교회에서 써 온 말을 살린 본문입니다.',
@@ -25,6 +30,13 @@ const UI = {
     ios: '아이폰·아이패드', android: '안드로이드', installNow: '바로 설치', never: '다시는 보지 않기', close: '닫기',
     inApp: '지금은 다른 앱 안에서 열려 있어 추가할 수 없을 수 있습니다. 메뉴에서 사파리나 크롬으로 연 뒤에 따라 해 주세요.',
     guide: '이 앱에서 쓰는 표시', loading: '불러오는 중…', error: '본문을 불러오지 못했습니다.',
+    find: '찾기', findHint: '장절이나 낱말', findLead: '장절을 넣으면 그 절로 가고, 낱말을 넣으면 본문에서 찾습니다.', findTry: ['막 4:35', '누가 15장', '5.12.4', '겨자씨'],
+    book: { MAT: '마태복음', MRK: '마가복음', LUK: '누가복음', JHN: '요한복음' }, ch: n => `${n}장`,
+    merged: r => `${josa(r, '은', '는')} 다른 복음서의 같은 내용과 합쳐, 아래 절에 담았습니다.`, split: r => `${josa(r, '은', '는')} 아래의 여러 절에 나뉘어 있습니다.`,
+    noted: r => `${josa(r, '은', '는')} 본문에 두지 않고 아래 절의 각주에 옮겼습니다.`, someMerged: n => `이 가운데 ${n}절은 다른 복음서의 같은 내용과 합쳐져 있습니다.`,
+    noCh: (b, n) => `${b}은 ${n}장까지 있습니다.`, noV: (b, c, n) => `${b} ${c}장은 ${n}절까지 있습니다.`, noSec: s => `이 책에는 ${josa(s, '이', '가')} 없습니다.`, noAny: s => `${josa(s, '이', '가')} 있는 복음서가 없습니다.`,
+    count: n => `${n.toLocaleString()}절`, more: n => `${n.toLocaleString()}절 더 보기`, none: '찾는 말이 없습니다.', other: (a, b, n) => `${a} 본문에는 없고, ${b} 본문에 ${n.toLocaleString()}절 있습니다.`,
+    names: { 'ko-easy': '쉬운말', ko: '전통', en: '영어' }, toFind: '찾은 결과', toSpot: '읽던 자리',
     fn: { s: '사본', t: '전승', n: '병행', h: '해설', m: '단위', w: '낱말', a: '설명' },
   },
   en: {
@@ -37,6 +49,13 @@ const UI = {
     ios: 'iPhone · iPad', android: 'Android', installNow: 'Install now', never: 'Don’t show again', close: 'Close',
     inApp: 'This page is open inside another app, where adding may not work. Open it in Safari or Chrome first.',
     guide: 'Marks used in this app', loading: 'Loading…', error: 'Could not load the text.',
+    find: 'Find', findHint: 'Verse or word', findLead: 'Enter a chapter and verse to go there, or a word to search the text.', findTry: ['Mark 4:35', 'Luke 15', '5.12.4', 'mustard'],
+    book: { MAT: 'Matthew', MRK: 'Mark', LUK: 'Luke', JHN: 'John' }, ch: n => `${n}`,
+    merged: r => `${r} is joined with the same account in another Gospel, given below.`, split: r => `${r} is divided among the verses below.`,
+    noted: r => `${r} is not in the text; it is given in the note to the verse below.`, someMerged: n => `${n} of these are joined with the same account in another Gospel.`,
+    noCh: (b, n) => `${b} has ${n} chapters.`, noV: (b, c, n) => `${b} ${c} has ${n} verses.`, noSec: s => `There is no ${s} in this book.`, noAny: s => `No Gospel has ${s}.`,
+    count: n => `${n.toLocaleString()} verse${n === 1 ? '' : 's'}`, more: n => `Show ${n.toLocaleString()} more`, none: 'Nothing found.', other: (a, b, n) => `Not in the ${a} text; ${n.toLocaleString()} in the ${b} text.`,
+    names: { 'ko-easy': 'Easy Korean', ko: 'Traditional Korean', en: 'English' }, toFind: 'Results', toSpot: 'Where I was',
     fn: { s: 'Manuscripts', t: 'Tradition', n: 'Parallel', h: 'Note', m: 'Measure', w: 'Word', a: 'Note' },
   },
 };
@@ -234,7 +253,11 @@ function render(dir = 0) {
   $('#foot').innerHTML = `${esc(d.title)}${d.edition === 'easy' ? ' (쉬운말)' : d.lang === 'ko' ? ' (전통)' : ''} v${esc(d.version)}<br>© 2026 ${esc(d.author)} · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">${esc(d.license)}</a>`;
 
   const hit = verse && $(`.v[data-n="${verse}"]`, page);
-  if (hit) { hit.classList.add('hit'); hit.scrollIntoView({ block: 'center' }); }
+  if (hit) {
+    const more = found.hash === location.hash ? found.ids : [];     // 찾은 절이 여럿이면 함께 표시한다
+    hit.classList.add('hit'); more.forEach(v => v.startsWith(id + '.') && $(`.v[data-n="${v.split('.')[2]}"]`, page)?.classList.add('hit'));
+    hit.scrollIntoView({ block: hit.offsetHeight > innerHeight * .6 ? 'start' : 'center' });
+  }
   else window.scrollTo(0, 0);
   saveSpot();
 }
@@ -250,8 +273,7 @@ function saveSpot() {
   const r = (v || page).getBoundingClientRect();
   store.set('spot', { id: current, n: v ? v.dataset.n : null, f: scrollY > 8 ? Math.max(0, (line - r.top) / r.height) : 0 });
 }
-function restoreSpot() {
-  const s = store.get('spot');
+function restoreSpot(s = store.get('spot')) {
   if (!s || s.id !== current || route().verse || !(s.f > 0 || s.n)) return;
   const el = s.n ? $(`.v[data-n="${s.n}"]`, $('#page')) : $('#page');
   if (!el) return;
@@ -273,6 +295,125 @@ function buildToc() {
     return `<details${open ? ' open' : ''}><summary><i>${p.n}</i><span>${esc(terms(p.title))}</span></summary>` +
       p.sections.map(s => link(s.id, s.id, terms(s.title))).join('') + '</details>';
   }).join('');
+}
+
+// ── 찾기 ────────────────────────────────────────────────
+let REFS = null;                       // data/references.json
+let found = { hash: '', ids: [] };     // 찾아서 간 절들
+let origin = null;                     // 찾기 전에 읽던 자리
+let seekNo = 0;
+const PAGE = 50;
+const secOf = v => v.slice(0, v.lastIndexOf('.')), nOf = v => v.slice(v.lastIndexOf('.') + 1);
+const verseOf = (v, lang) => INDEX[lang].secs.get(secOf(v)).sec.verses[nOf(v) - 1];
+const say = s => `<p class="find-say">${esc(s)}</p>`;
+
+// 결과의 줄: 단락 제목 아래에 절을 늘어놓는다. rows: [{ id, html }]
+function rowsHTML(rows, lang) {
+  let last = '';
+  return rows.map(({ id, html }) => {
+    const sec = secOf(id), head = sec === last ? '' : `<h3 lang="${base(lang)}">${esc(titleOf(sec, lang))}</h3>`;
+    last = sec;
+    return `${head}<a href="${href(sec, nOf(id))}" data-v="${id}"><i>${nOf(id)}</i><span lang="${base(lang)}">${html}<small>${esc(refText(verseOf(id, lang).refs, lang))}</small></span></a>`;
+  }).join('');
+}
+const verseRows = (ids, lang) => rowsHTML(ids.map(id => ({ id, html: esc(plain(terms(verseOf(id, lang).text))) })), lang);
+
+function findRef(p) {
+  const t = T(), lang = langs()[0], name = t.book[p.book], ch = REFS.books[p.book]?.chapters;
+  const label = (c, v) => `${BOOK[uiLang()][p.book]} ${c}:${v}`;
+  if (p.type === 'book') return `<h3>${name}</h3><div class="chips">${ch.map((_, i) => `<button data-q="${name} ${i + 1}">${i + 1}</button>`).join('')}</div>`;
+  if (!ch[p.c - 1]) return say(t.noCh(name, ch.length));
+  if (p.v === null) {
+    return `<h3>${name} ${t.ch(p.c)}</h3>` + chapter(REFS, p.book, p.c).map(x =>
+      `<a href="${href(x.sec, nOf(x.id))}" data-v="${x.id}"><i>${x.sec}</i><span lang="${base(lang)}">${esc(terms(INDEX[lang].secs.get(x.sec).sec.title))}<small>${label(p.c, x.verses)}</small></span></a>`).join('');
+  }
+  if (p.v < 1 || p.v > ch[p.c - 1]) return say(t.noV(name, p.c, ch[p.c - 1]));
+  const ids = [];
+  let merged = 0, n = 0, one = null;
+  for (let c = p.c, v = p.v; c <= ch.length && (c < p.c2 || (c === p.c2 && v <= p.v2)) || !n;) {
+    one = lookup(REFS, p.book, c, v); n++; merged += one.kind !== 'verses';
+    one.ids.forEach(x => ids.includes(x) || ids.push(x));
+    if (++v > ch[c - 1]) { c++; v = 1; }
+  }
+  const r = label(p.c, p.v);
+  const msg = n > 1 ? (merged ? t.someMerged(merged) : '') : one.kind === 'merged' ? t.merged(r) : one.kind === 'noted' ? t.noted(r) : ids.length > 1 ? t.split(r) : '';
+  return (msg ? say(msg) : '') + `<div data-all="${n > 1 ? '' : ids.join(' ')}">${verseRows(ids, lang)}</div>`;
+}
+
+function findOwn(p) {
+  const lang = langs()[0], s = INDEX[lang].secs.get(p.sec);
+  if (!s && p.v === null) return findAny({ c: +p.sec.split('.')[0], v: +p.sec.split('.')[1] }, p.sec);   // 4.35를 4:35의 뜻으로 넣은 경우
+  if (!s || (p.v !== null && !s.sec.verses[p.v - 1])) return say(T().noSec(p.sec + (p.v === null ? '' : '.' + p.v)));
+  return verseRows([`${p.sec}.${p.v ?? 1}`], lang);
+}
+
+function findAny(p, asOwn) {
+  const lang = langs()[0], hits = BOOKS.map(b => [b, lookup(REFS, b, p.c, p.v)]).filter(x => x[1]);
+  if (!hits.length) return say(asOwn ? T().noSec(asOwn) : T().noAny(`${p.c}:${p.v}`));
+  return hits.map(([b, r]) => `<h3>${BOOK[uiLang()][b]} ${p.c}:${p.v}</h3><div data-all="${r.ids.join(' ')}">` +
+    r.ids.map(id => `<a href="${href(secOf(id), nOf(id))}" data-v="${id}"><i>${id}</i><span lang="${base(lang)}">${esc(plain(terms(verseOf(id, lang).text)))}</span></a>`).join('') + '</div>').join('');
+}
+
+// 지금 보는 본문에서 찾고, 없으면 다른 본문에서 찾아 알려 준다. 한·EN에서는 넣은 글자에 따라 한국어나 영어에서 찾는다.
+async function findWords(q) {
+  const t = T(), list = words(q.replace(/하나님|하느님/g, S.god).replace(/세례|침례/g, S.bap));
+  if (!list.length) return '';
+  const hangul = /[가-힣]/.test(q), L = langs(), main = L.length > 1 && !hangul ? 'en' : L[0];
+  const others = (hangul ? ['ko-easy', 'ko'] : ['en']).filter(k => k !== main);
+  for (const lang of [main, ...others]) {
+    try { await load(lang); } catch { continue; }
+    const verses = [...INDEX[lang].secs.values()].flatMap(({ sec }) => sec.verses.map(v => ({ id: v.id, text: plain(terms(v.text)) })));
+    const hits = search(verses, list);
+    if (!hits.length) continue;
+    const row = h => ({ id: h.id, html: snippet(h).map(([s, on]) => (on ? `<mark>${esc(s)}</mark>` : esc(s))).join('') });
+    const html = (lang === main ? `<p class="find-count">${t.count(hits.length)}</p>` : say(t.other(t.names[main], t.names[lang], hits.length)));
+    return { html, rows: hits.map(row), lang };
+  }
+  return say(t.none);
+}
+
+let rest = null;     // 아직 그리지 않은 결과
+function drawRows(el, rows, lang) {
+  $('.find-more', el)?.remove();
+  const lastSec = $$('a[data-v]', el).at(-1)?.dataset.v, part = rows.slice(0, PAGE);
+  let html = rowsHTML(part, lang);
+  if (lastSec && secOf(lastSec) === secOf(part[0].id)) html = html.replace(/^<h3.*?<\/h3>/, '');
+  el.insertAdjacentHTML('beforeend', html);
+  rest = rows.length > PAGE ? { rows: rows.slice(PAGE), lang } : null;
+  if (rest) el.insertAdjacentHTML('beforeend', `<button class="btn find-more">${T().more(rest.rows.length)}</button>`);
+}
+
+async function seek() {
+  const no = ++seekNo, q = $('#findInput').value.trim(), body = $('#findBody'), t = T();
+  let r;
+  try {
+    if (!q) r = `<p class="find-lead">${t.findLead}</p><div class="chips">${t.findTry.map(x => `<button data-q="${x}">${x}</button>`).join('')}</div>`;
+    else {
+      const p = parse(q);
+      if (p) REFS ??= await fetch('data/references.json').then(x => { if (!x.ok) throw new Error(x.status); return x.json(); });
+      r = !p ? await findWords(q) : p.type === 'own' ? findOwn(p) : p.type === 'any' ? findAny(p) : findRef(p);
+    }
+  } catch (e) { console.error(e); r = say(t.error); }
+  if (no !== seekNo) return;           // 그사이에 다른 말을 넣었다
+  body.innerHTML = r.html ?? r; body.scrollTop = 0; rest = null;
+  if (r.rows) drawRows(body, r.rows, r.lang);
+}
+
+function openFind(focus = true) {
+  $('#find').showModal();
+  if (focus) { $('#findInput').focus(); $('#findInput').select(); }
+  else $('#findBody').focus({ preventScroll: true });       // 결과를 다시 볼 때는 자판을 띄우지 않는다
+}
+// 주소가 그대로이면 hashchange가 일어나지 않으므로 바로 그린다
+function visit(hash) {
+  if (location.hash === hash) { $$('dialog[open]').forEach(d => d.close()); render(); }
+  else location.hash = hash;
+}
+function jump(id, ids = [id]) {
+  if ($('#back').hidden) origin = store.get('spot');
+  found = { hash: href(secOf(id), nOf(id)), ids };
+  $('#back').hidden = false;
+  visit(found.hash);
 }
 
 function applySettings() {
@@ -298,6 +439,11 @@ function applySettings() {
   drawInstall();
   $('#sizeOut').textContent = Math.round(SIZES[S.size + 2] * 100) + '%';
   $('#termBox').hidden = S.lang === 'en';
+  if ($('#find')) {
+    for (const el of [$('#findBtn'), $('#findInput'), $('#find')]) el.setAttribute('aria-label', t.find);
+    $('#findBtn').title = t.find; $('#findInput').placeholder = t.findHint;
+    $('#backFind').textContent = '‹ ' + t.toFind; $('#backSpot').textContent = t.toSpot;
+  }
   $('#tocBtn').setAttribute('aria-label', t.toc); $('#setBtn').setAttribute('aria-label', t.settings);
   $('#edgePrev').setAttribute('aria-label', t.prev); $('#edgeNext').setAttribute('aria-label', t.next);
   const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -347,7 +493,9 @@ addEventListener('hashchange', () => {
   const dir = lastIndex < 0 || i === lastIndex ? 0 : i > lastIndex ? 1 : -1;
   lastIndex = i;
   $$('dialog[open]').forEach(d => d.close());
+  if ($('#back') && location.hash !== found.hash) $('#back').hidden = true;   // 스스로 다른 곳으로 옮겼으면 돌아가기 단추를 거둔다
   render(dir);
+  if (going) { restoreSpot(going); going = null; saveSpot(); }
 });
 
 $('#edgePrev').addEventListener('click', () => go(-1));
@@ -381,6 +529,44 @@ $('#setBtn').addEventListener('click', () => $('#settings').showModal());
 $$('dialog').forEach(d => d.addEventListener('click', e => {
   if (e.target === d || e.target.closest('[data-close]')) d.close();
 }));
+
+// 찾기. 새 app.js가 브라우저에 남아 있던 옛 index.html과 만나도 멈추지 않게 확인하고 단다.
+let going = null;      // '읽던 자리'로 돌아가는 중
+if ($('#find')) {
+  let timer = 0, composing = false;
+  $('#findBtn').addEventListener('click', () => { openFind(); seek(); });
+  $('#findInput').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(seek, 150); });
+  $('#findInput').addEventListener('compositionstart', () => { composing = true; });
+  $('#findInput').addEventListener('compositionend', () => { composing = false; });
+  $('#findForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (composing) return;
+    clearTimeout(timer);
+    const p = parse($('#findInput').value);
+    await seek();
+    const a = $('#findBody a[data-v]');
+    if (a && (p?.type === 'own' || (p?.type === 'ref' && p.v !== null))) a.click();   // 장절은 바로 간다
+    else $('#findInput').blur();                                                       // 낱말은 자판을 내리고 결과를 보여 준다
+  });
+  $('#findBody').addEventListener('click', e => {
+    const a = e.target.closest('a[data-v]'), b = e.target.closest('[data-q]');
+    if (b) { $('#findInput').value = b.dataset.q; seek(); }
+    else if (e.target.closest('.find-more')) drawRows($('#findBody'), rest.rows, rest.lang);
+    else if (a && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
+      e.preventDefault();
+      const all = a.closest('[data-all]')?.dataset.all;
+      jump(a.dataset.v, all ? all.split(' ') : undefined);
+    }
+  });
+  $('#backFind').addEventListener('click', () => openFind(false));
+  $('#backClose').addEventListener('click', () => { $('#back').hidden = true; });
+  $('#backSpot').addEventListener('click', () => {
+    $('#back').hidden = true;
+    if (!origin) return;
+    if (location.hash === href(origin.id)) { restoreSpot(origin); return; }
+    going = origin; location.hash = href(origin.id);
+  });
+}
 
 $('#installOpen').addEventListener('click', () => { $('#settings').close(); $('#install').showModal(); });
 $('#installNever').addEventListener('click', () => { store.set('install', 'never'); $('#install').close(); });
@@ -422,7 +608,7 @@ history.scrollRestoration = 'manual';   // 자리는 restoreSpot()이 되돌린�
 refresh().then(() => {
   lastIndex = ORDER.indexOf(current);
   // 글꼴이 늦게 오면 줄이 밀린다. 읽는 사람이 손대기 전까지(길어도 5초) 높이가 바뀔 때마다 자리를 다시 맞춘다.
-  const ro = new ResizeObserver(restoreSpot), ev = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'hashchange'];
+  const ro = new ResizeObserver(() => restoreSpot()), ev = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'hashchange'];
   const settle = () => { if (spotReady) return; spotReady = true; ro.disconnect(); ev.forEach(e => removeEventListener(e, settle, true)); };
   restoreSpot();
   ro.observe($('#page'));

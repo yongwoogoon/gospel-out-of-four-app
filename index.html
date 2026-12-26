@@ -17,6 +17,9 @@
     <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
   </button>
   <div class="bar-right">
+    <button id="findBtn" class="pill round" aria-haspopup="dialog" aria-label="찾기" title="찾기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    </button>
     <div class="seg" id="langSeg" role="group" aria-label="언어 / Language">
       <button data-lang="ko" title="한국어">한</button>
       <button data-lang="en" title="English">EN</button>
@@ -46,6 +49,19 @@
   </div>
   <div id="tocBody" class="drawer-body"></div>
 </dialog>
+
+<dialog id="find" class="sheet find" aria-label="찾기">
+  <form class="find-head" id="findForm" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="findInput" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button type="button" class="x" data-close aria-label="닫기">✕</button>
+  </form>
+  <div class="find-body" id="findBody" tabindex="-1" aria-live="polite"></div>
+</dialog>
+
+<div class="back" id="back" hidden>
+  <button id="backFind"></button><button id="backSpot"></button><button class="x" id="backClose" aria-label="닫기">✕</button>
+</div>
 
 <dialog id="settings" class="sheet" aria-label="설정">
   <div class="drawer-head">

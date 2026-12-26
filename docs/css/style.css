@@ -236,3 +236,44 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .btn.main { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 #installNow { width: 100%; background: var(--jesus); border-color: var(--jesus); color: var(--surface); }
 .hint { margin: 2px 0 6px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* ── 찾기 ─────────────────────────────── */
+.pill.round { width: 38px; padding: 0; justify-content: center; flex: none; }
+.find { width: min(40rem, 94vw); height: min(44rem, 84dvh); margin-top: 8dvh; }
+.find-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--line); flex: none; }
+.find-head > svg { color: var(--muted); }
+.find-head input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; outline: none; appearance: none; }
+.find-head input::placeholder { color: var(--muted); opacity: 1; }
+.find-head input::-webkit-search-cancel-button { display: none; }
+.find-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 12px calc(24px + env(safe-area-inset-bottom)); outline: none; }
+.find-body h3 { margin: 16px 8px 4px; font-size: 13px; letter-spacing: 0; color: var(--muted); }
+.find-body a { display: flex; gap: .7em; padding: 9px 8px; border-radius: 10px; text-decoration: none; color: inherit; font-size: 15px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+.find-body a:hover { background: var(--note-bg); }
+.find-body a i { font-style: normal; flex: none; min-width: 1.8em; font-size: 13px; line-height: calc(15px * 1.55); color: var(--muted); font-variant-numeric: tabular-nums; }
+.find-body small { display: block; font-size: 12.5px; color: var(--muted); }
+.find-body mark { background: color-mix(in srgb, var(--jesus) 18%, transparent); color: inherit; font-weight: 700; border-radius: 3px; }
+.find-say, .find-lead, .find-count { margin: 12px 8px 4px; font-size: 15px; word-break: keep-all; }
+.find-say { padding: 10px 14px; border-radius: 12px; background: var(--note-bg); }
+.find-count { font-size: 13px; font-weight: 600; color: var(--muted); }
+.find-more { display: block; width: 100%; margin-top: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 8px; }
+.chips button { min-width: 44px; height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 15px; font-weight: 600; }
+.chips button:hover { border-color: var(--muted); }
+
+/* 찾은 결과와 읽던 자리로 돌아가는 단추 */
+.back { position: fixed; z-index: 15; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); white-space: nowrap; }
+.back[hidden] { display: none; }
+.back button { height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.back button + button { border-left: 1px solid var(--line); border-radius: 0; }
+.back .x { width: 40px; padding: 0; }
+
+@media (max-width: 520px) {
+  .bar { gap: 5px; padding-left: 8px; padding-right: 8px; }
+  .bar-right { gap: 5px; }
+  .bar .title-pill { gap: 4px; }
+  .bar .pill.icon { padding: 0 9px; }
+  .bar .pill.round { width: 36px; }
+  .bar .seg button { padding: 0 7px; }
+  .find { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
+  .find-head { padding-top: calc(10px + env(safe-area-inset-top)); }
+}

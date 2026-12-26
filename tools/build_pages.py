@@ -3,7 +3,7 @@
 
 앱 파일을 그대로 복사하고, 홈 화면 앱에 필요한 것(pages/의 아이콘과 manifest)을 더한다.
 docs는 만들 때마다 새로 쓰므로 직접 고치지 않는다."""
-import re, shutil
+import hashlib, re, shutil
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1]
@@ -33,6 +33,15 @@ shutil.copytree(APP / 'pages', OUT, dirs_exist_ok=True)
 html = (APP / 'index.html').read_text('utf-8')
 html, n = re.subn(r'<meta name="claude:search"[^>]*>\n', lambda _: HEAD, html)   # 테스트 페이지용 설명을 바꿔 넣는다
 assert n == 1, 'index.html에서 claude:search 줄을 찾지 못함'
+# 고친 파일과 브라우저에 남아 있는 옛 파일이 섞이지 않도록, 내용이 바뀌면 주소도 바뀌게 한다
+code = [OUT / 'css/style.css', OUT / 'js/app.js', OUT / 'js/find.js']
+v = '?v=' + hashlib.sha256(b''.join(p.read_bytes() for p in code)).hexdigest()[:8]
+def stamp(s, name):
+    assert s.count(f'{name}"') + s.count(f"{name}'") == 1, f'{name}을 부르는 곳을 찾지 못함'
+    return s.replace(f'{name}"', f'{name}{v}"').replace(f"{name}'", f"{name}{v}'")
+html = stamp(stamp(html, 'css/style.css'), 'js/app.js')
+app = OUT / 'js/app.js'
+app.write_text(stamp(app.read_text('utf-8'), './find.js'), 'utf-8', newline='\n')
 (OUT / 'index.html').write_text(html, 'utf-8', newline='\n')
 (OUT / '.nojekyll').write_text('', 'utf-8')      # GitHub가 파일을 가공하지 않고 그대로 내보내게 한다
 
