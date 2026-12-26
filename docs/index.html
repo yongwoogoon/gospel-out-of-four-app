@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="넷이 전한 복음서">
-<link rel="stylesheet" href="css/style.css?v=89861d2b">
+<link rel="stylesheet" href="css/style.css?v=8219e807">
 </head>
 <body>
 
@@ -54,10 +54,11 @@
 
 <dialog id="toc" class="drawer" aria-label="목차">
   <div class="drawer-head">
-    <strong id="tocHead">목차</strong>
+    <div class="seg" id="tocTabs"><button data-tab="toc" data-t="toc">목차</button><button data-tab="bm" data-t="bm">책갈피</button><button data-tab="hl" data-t="hl">하이라이트</button></div>
     <button class="x" data-close aria-label="닫기">✕</button>
   </div>
   <div id="tocBody" class="drawer-body"></div>
+  <div id="marksBody" class="rows" hidden></div>
 </dialog>
 
 <dialog id="find" class="sheet find" aria-label="찾기">
@@ -66,11 +67,19 @@
     <input id="findInput" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button type="button" class="x" data-close aria-label="닫기">✕</button>
   </form>
-  <div class="find-body" id="findBody" tabindex="-1" aria-live="polite"></div>
+  <div class="rows" id="findBody" tabindex="-1" aria-live="polite"></div>
 </dialog>
 
 <div class="back" id="back" hidden>
   <button id="backFind"></button><button id="backSpot"></button><button class="x" id="backClose" aria-label="닫기">✕</button>
+</div>
+
+<div class="pick" id="pick" role="toolbar" hidden>
+  <div class="pick-head"><span id="pickLabel" aria-live="polite"></span><button class="x" id="pickClose" aria-label="닫기">✕</button></div>
+  <div class="pick-row">
+    <button class="dot" data-c="y"></button><button class="dot" data-c="p"></button><button class="dot" data-c="b"></button><button class="dot" data-c="g"></button>
+    <button id="pickErase"></button><button id="pickBm"></button><button id="pickCopy"></button>
+  </div>
 </div>
 
 <dialog id="settings" class="sheet" aria-label="설정">
@@ -127,6 +136,6 @@
   </div>
 </dialog>
 
-<script type="module" src="js/app.js?v=89861d2b"></script>
+<script type="module" src="js/app.js?v=8219e807"></script>
 </body>
 </html>

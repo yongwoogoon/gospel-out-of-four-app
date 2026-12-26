@@ -1,7 +1,7 @@
 // 찾기를 검사한다.  실행: node tools/test_find.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { BOOKS, parse, lookup, chapter, plain, words, search, snippet } from '../js/find.js';
+import { BOOKS, parse, lookup, chapter, plain, words, search, snippet, ranges, remember } from '../js/find.js';
 const json = f => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), 'utf8'));
 const refs = json('references'), data = Object.fromEntries(['ko-easy', 'ko', 'en'].map(k => [k, json(k)]));
 const flat = d => d.parts.flatMap(p => p.sections.flatMap(s => s.verses));
@@ -58,5 +58,14 @@ for (const k of ['ko-easy', 'ko', 'en']) {
     assert(h.text.includes(full) && s.some(x => x[1]) && full.length < 200, h.id);
   }
 }
+assert.equal(ranges([1, 2, 3, 7]), '1-3, 7'); assert.equal(ranges([5]), '5');
+
+// 4. 검색 기록
+let log = [];
+for (const [q, id] of [['막 4:35', '5.13.2'], ['겨자씨', '5.12.47'], ['막 4:35', '5.13.2']]) log = remember(log, { q, id, ids: [id] });
+assert.deepEqual(log.map(h => h.id), ['5.13.2', '5.12.47']);
+for (let i = 0; i < 50; i++) log = remember(log, { q: 'x', id: `5.2.${i + 1}`, ids: [] });
+assert.equal(log.length, 30); assert.equal(log[0].id, '5.2.50');
+
 const t = performance.now(); has('ko-easy', '예수'); const ms = performance.now() - t; assert(ms < 200);
 console.log(`검사를 통과했습니다. 장절 ${n}개, 입력 ${Object.keys(cases).length + 9}가지, 낱말 검색 한 번 ${ms.toFixed(0)}밀리초`);

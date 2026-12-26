@@ -46,12 +46,17 @@ export function chapter(refs, book, c) {
     if (!secs.has(sec)) secs.set(sec, { sec, id, list: [] });
     secs.get(sec).list.push(v);
   }
-  return [...secs.values()].map(({ sec, id, list }) => {
-    const runs = [];
-    for (const v of list) { const r = runs.at(-1); if (r && r[1] === v - 1) r[1] = v; else runs.push([v, v]); }
-    return { sec, id, verses: runs.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(', ') };
-  });
+  return [...secs.values()].map(({ sec, id, list }) => ({ sec, id, verses: ranges(list) }));
 }
+// [1, 2, 3, 7] → '1-3, 7'
+export function ranges(list) {
+  const runs = [];
+  for (const v of list) { const r = runs.at(-1); if (r && r[1] === v - 1) r[1] = v; else runs.push([v, v]); }
+  return runs.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(', ');
+}
+
+// 검색 기록: 찾아서 간 절. 새것이 앞에 오고, 같은 절은 한 번만 남긴다. → 새 목록
+export const remember = (list, { q, id, ids }, max = 30) => [{ q, id, ids }, ...list.filter(h => h.id !== id)].slice(0, max);
 
 // ── 낱말 ────────────────────────────────────────────────
 // 본문의 표시를 걷어 낸다. 괄호로 덧붙인 풀이(애굽(이집트))는 남긴다.

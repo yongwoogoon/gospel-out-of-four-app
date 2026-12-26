@@ -1,7 +1,7 @@
 // 넷이 전한 복음서 — 웹앱 프로토타입
 // 데이터: data/ko.json, data/ko-easy.json(쉬운말), data/en.json (형식은 ../gospel-out-of-four/data/README.md)
 
-import { BOOKS, parse, lookup, chapter, plain, words, search, snippet } from './find.js?v=89861d2b';
+import { BOOKS, parse, lookup, chapter, plain, words, search, snippet, ranges, remember } from './find.js?v=8219e807';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -12,7 +12,7 @@ const DEFAULTS = { lang: 'ko', ver: 'easy', god: '하나님', bap: '세례', red
 const SIZES = [0.85, 0.92, 1, 1.1, 1.22, 1.36, 1.52];
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('gof.' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('gof.' + k, JSON.stringify(v)); } catch { /* 저장할 수 없는 환경 */ } },
+  set(k, v) { try { localStorage.setItem('gof.' + k, JSON.stringify(v)); return true; } catch { return false; /* 저장할 수 없는 환경 */ } },
 };
 const S = { ...DEFAULTS, ...store.get('settings', {}) };
 const save = () => store.set('settings', S);
@@ -37,6 +37,10 @@ const UI = {
     noCh: (b, n) => `${b}은 ${n}장까지 있습니다.`, noV: (b, c, n) => `${b} ${c}장은 ${n}절까지 있습니다.`, noSec: s => `이 책에는 ${josa(s, '이', '가')} 없습니다.`, noAny: s => `${josa(s, '이', '가')} 있는 복음서가 없습니다.`,
     count: n => `${n.toLocaleString()}절`, more: n => `${n.toLocaleString()}절 더 보기`, none: '찾는 말이 없습니다.', other: (a, b, n) => `${a} 본문에는 없고, ${b} 본문에 ${n.toLocaleString()}절 있습니다.`,
     names: { 'ko-easy': '쉬운말', ko: '전통', en: '영어' }, toFind: '찾은 결과', toSpot: '읽던 자리',
+    history: '최근에 찾은 절', forget: '검색 기록 지우기',
+    bm: '책갈피', hl: '하이라이트', colors: { y: '노랑', p: '분홍', b: '파랑', g: '초록' }, erase: '지우기', copy: '복사', copied: '복사했습니다.', copyFail: '복사하지 못했습니다.', saveFail: '저장하지 못했습니다. 이 브라우저가 저장을 막고 있습니다.',
+    bmOn: '책갈피', bmOff: '책갈피 빼기', bmHere: '지금 읽는 자리에 책갈피', all: '모두', remove: '빼기', picked: n => `${n}절 선택`,
+    bmNone: '책갈피가 없습니다. 본문의 절을 길게 누르거나 두 번 누르면 넣을 수 있습니다.', hlNone: '하이라이트가 없습니다. 본문의 절을 길게 누르거나 두 번 누르고 색을 고르세요.', local: '이 기기의 이 브라우저에만 저장됩니다.',
     fn: { s: '사본', t: '전승', n: '병행', h: '해설', m: '단위', w: '낱말', a: '설명' },
   },
   en: {
@@ -56,6 +60,10 @@ const UI = {
     noCh: (b, n) => `${b} has ${n} chapters.`, noV: (b, c, n) => `${b} ${c} has ${n} verses.`, noSec: s => `There is no ${s} in this book.`, noAny: s => `No Gospel has ${s}.`,
     count: n => `${n.toLocaleString()} verse${n === 1 ? '' : 's'}`, more: n => `Show ${n.toLocaleString()} more`, none: 'Nothing found.', other: (a, b, n) => `Not in the ${a} text; ${n.toLocaleString()} in the ${b} text.`,
     names: { 'ko-easy': 'Easy Korean', ko: 'Traditional Korean', en: 'English' }, toFind: 'Results', toSpot: 'Where I was',
+    history: 'Recently found', forget: 'Clear search history',
+    bm: 'Bookmarks', hl: 'Highlights', colors: { y: 'Yellow', p: 'Pink', b: 'Blue', g: 'Green' }, erase: 'Clear', copy: 'Copy', copied: 'Copied.', copyFail: 'Could not copy.', saveFail: 'Could not save. This browser is blocking storage.',
+    bmOn: 'Bookmark', bmOff: 'Unbookmark', bmHere: 'Bookmark this place', all: 'All', remove: 'Remove', picked: n => `${n} verses`,
+    bmNone: 'No bookmarks yet. Press and hold a verse, or tap it twice, to add one.', hlNone: 'No highlights yet. Press and hold a verse, or tap it twice, and choose a color.', local: 'Saved only in this browser on this device.',
     fn: { s: 'Manuscripts', t: 'Tradition', n: 'Parallel', h: 'Note', m: 'Measure', w: 'Word', a: 'Note' },
   },
 };
@@ -80,6 +88,7 @@ const BOOK = { ko: { MAT: '마', MRK: '막', LUK: '눅', JHN: '요' }, en: { MAT
 const GUIDE = {
   ko: [
     ['<span class="j">"붉은 글자"</span>', '예수님의 말씀. 설정에서 끌 수 있습니다.'],
+    ['절을 누르기', '한 번 누르면 그 절을 고르고, 한 번 더 누르거나 길게 누르면 색을 칠하고 책갈피를 넣을 수 있습니다. 목차 단추를 누르면 모아 볼 수 있습니다.'],
     ['<span class="mark">◦</span> <span class="mark fn">※</span>', '절 끝의 기호. 누르면 그 절의 출처가 펼쳐집니다. ※는 각주도 있는 절입니다.'],
     ['<span class="tr">점선 밑줄</span>', '공인본문(TR)에는 있지만 이 판이 따른 그리스어 본문(SBLGNT)에는 없는 말. 지운 글이 아니라 본문입니다.'],
     ['<span class="trad-b">〚</span>글자<span class="trad-b">〛</span>', '가장 오래된 사본들에는 없지만, 교회가 예부터 성경 본문으로 읽어 온 대목.'],
@@ -88,6 +97,7 @@ const GUIDE = {
   ],
   en: [
     ['<span class="j">"Red letters"</span>', 'Words of Jesus. This can be turned off in Settings.'],
+    ['Tapping a verse', 'Tap once to select it. Tap again, or press and hold, to highlight or bookmark it. The contents button also lists what you have marked.'],
     ['<span class="mark">◦</span> <span class="mark fn">※</span>', 'The mark at the end of a verse. Tap it to see where the verse comes from. ※ means the verse also has a note.'],
     ['<span class="tr">Dotted underline</span>', 'Words found in the Textus Receptus but not in the Greek text this edition follows (SBLGNT). They are part of the text, not deletions.'],
     ['<span class="trad-b">〚</span>words<span class="trad-b">〛</span>', 'Passages absent from the earliest manuscripts but long read by the church as Scripture.'],
@@ -240,6 +250,7 @@ function render(dir = 0) {
   const page = $('#page'), i = ORDER.indexOf(id), t = T();
   current = id; store.set('last', id);
   page.innerHTML = id === 'preface' ? prefaceHTML() : sectionHTML(id);
+  dropPick();
   page.className = 'page' + (dir > 0 ? ' in-next' : dir < 0 ? ' in-prev' : '');
 
   const prev = ORDER[i - 1], next = ORDER[i + 1];
@@ -289,7 +300,7 @@ function go(delta) {
 function buildToc() {
   const lang = langs()[0], d = DATA[lang], t = T();
   const link = (id, n, title) => `<a href="${href(id)}"${id === current ? ' aria-current="page"' : ''}><i>${n}</i><span>${esc(title)}</span></a>`;
-  $('#tocHead').textContent = t.toc;
+  if ($('#tocHead')) $('#tocHead').textContent = t.toc;      // 옛 index.html
   $('#tocBody').innerHTML = link('preface', '·', d.preface.title) + d.parts.map(p => {
     const open = p.sections.some(s => s.id === current);
     return `<details${open ? ' open' : ''}><summary><i>${p.n}</i><span>${esc(terms(p.title))}</span></summary>` +
@@ -305,15 +316,17 @@ let seekNo = 0;
 const PAGE = 50;
 const secOf = v => v.slice(0, v.lastIndexOf('.')), nOf = v => v.slice(v.lastIndexOf('.') + 1);
 const verseOf = (v, lang) => INDEX[lang].secs.get(secOf(v)).sec.verses[nOf(v) - 1];
+const exists = v => !!INDEX[langs()[0]].secs.get(secOf(v))?.sec.verses[nOf(v) - 1];
 const say = s => `<p class="find-say">${esc(s)}</p>`;
 
 // 결과의 줄: 단락 제목 아래에 절을 늘어놓는다. rows: [{ id, html }]
 function rowsHTML(rows, lang) {
   let last = '';
-  return rows.map(({ id, html }) => {
+  return rows.map(({ id, html, tail }) => {
     const sec = secOf(id), head = sec === last ? '' : `<h3 lang="${base(lang)}">${esc(titleOf(sec, lang))}</h3>`;
     last = sec;
-    return `${head}<a href="${href(sec, nOf(id))}" data-v="${id}"><i>${nOf(id)}</i><span lang="${base(lang)}">${html}<small>${esc(refText(verseOf(id, lang).refs, lang))}</small></span></a>`;
+    const a = `<a href="${href(sec, nOf(id))}" data-v="${id}"><i>${nOf(id)}</i><span lang="${base(lang)}">${html}<small>${esc(refText(verseOf(id, lang).refs, lang))}</small></span></a>`;
+    return head + (tail ? `<div class="with-tail">${a}${tail}</div>` : a);
   }).join('');
 }
 const verseRows = (ids, lang) => rowsHTML(ids.map(id => ({ id, html: esc(plain(terms(verseOf(id, lang).text))) })), lang);
@@ -372,6 +385,15 @@ async function findWords(q) {
   return say(t.none);
 }
 
+// 찾아서 간 절들. 칸이 비어 있을 때 보여 준다.
+function historyHTML() {
+  const t = T(), lang = langs()[0];
+  const list = store.get('history', []).filter(h => exists(h.id));
+  return `<h3>${t.history}</h3>` + list.map(h => `<a href="${href(secOf(h.id), nOf(h.id))}" data-v="${h.id}" data-h="${esc(h.q)}"><i>${h.id}</i>` +
+    `<span lang="${base(lang)}"><b>${esc(h.q)}</b><span class="clip">${esc(plain(terms(verseOf(h.id, lang).text)))}</span></span></a>`).join('') +
+    `<button class="btn find-more" id="forget">${t.forget}</button>`;
+}
+
 let rest = null;     // 아직 그리지 않은 결과
 function drawRows(el, rows, lang) {
   $('.find-more', el)?.remove();
@@ -387,7 +409,8 @@ async function seek() {
   const no = ++seekNo, q = $('#findInput').value.trim(), body = $('#findBody'), t = T();
   let r;
   try {
-    if (!q) r = `<p class="find-lead">${t.findLead}</p><div class="chips">${t.findTry.map(x => `<button data-q="${x}">${x}</button>`).join('')}</div>`;
+    if (!q && store.get('history', []).length) r = historyHTML();
+    else if (!q) r = `<p class="find-lead">${t.findLead}</p><div class="chips">${t.findTry.map(x => `<button data-q="${x}">${x}</button>`).join('')}</div>`;
     else {
       const p = parse(q);
       if (p) REFS ??= await fetch('data/references.json').then(x => { if (!x.ok) throw new Error(x.status); return x.json(); });
@@ -404,7 +427,7 @@ function openFind(focus = true) {
   if ($('#back').hidden) { spotReady = true; saveSpot(); origin = store.get('spot'); }
   $('#find').showModal();
   if (focus) { $('#findInput').focus(); $('#findInput').select(); }
-  else $('#findBody').focus({ preventScroll: true });       // 결과를 다시 볼 때는 자판을 띄우지 않는다
+  else { if (!$('#findInput').value.trim()) seek(); $('#findBody').focus({ preventScroll: true }); }       // 결과를 다시 볼 때는 자판을 띄우지 않는다
 }
 // 주소가 그대로이면 hashchange가 일어나지 않으므로 바로 그린다
 function visit(hash) {
@@ -415,6 +438,91 @@ function jump(id, ids = [id]) {
   found = { hash: href(secOf(id), nOf(id)), ids };
   $('#back').hidden = false;
   visit(found.hash);
+}
+
+// 찾은 표시를 거두고 여기서부터 읽는다. 주소의 절 번호도 떼어, 다음에 열 때 찾은 절이 아니라 읽던 자리가 나오게 한다. → 거둘 것이 있었는지
+function readOn() {
+  const hits = $$('.hit', $('#page'));
+  if ($('#back').hidden && !hits.length) return false;
+  $('#back').hidden = true; hits.forEach(v => v.classList.remove('hit')); found = { hash: '', ids: [] };
+  if (route().verse) history.replaceState(null, '', href(current));
+  spotReady = true; saveSpot();
+  return true;
+}
+
+// ── 절 고르기, 하이라이트, 책갈피 ───────────────────────
+// gof.marks: { hl: { '5.12.4': { c: 색, t: 때, r: 출처 } }, bm: { '5.12.4': { t, r } } }
+// 출처(r)를 함께 적어 두면, 나중에 역본의 절 번호가 바뀌어도 옮길 수 있다.
+const COLORS = ['y', 'p', 'b', 'g'];
+const MARKS = { hl: {}, bm: {}, ...store.get('marks', {}) };
+let picked = [];       // 고른 절
+let colorOnly = '';    // 하이라이트 목록에서 고른 색
+const byText = (a, b) => ORDER.indexOf(secOf(a)) - ORDER.indexOf(secOf(b)) || nOf(a) - nOf(b);
+const idLabel = ids => [...new Set(ids.map(secOf))].map(s => `${s}.${ranges(ids.filter(x => secOf(x) === s).map(x => +nOf(x)))}`).join('; ');
+
+function paint() {
+  $$('.v', $('#page')).forEach(el => {
+    const id = `${current}.${el.dataset.n}`, c = MARKS.hl[id]?.c;
+    if (c) el.dataset.hl = c; else delete el.dataset.hl;
+    el.classList.toggle('bm', !!MARKS.bm[id]); el.classList.toggle('sel', picked.includes(id));
+  });
+}
+function dropPick() { picked = []; if ($('#pick')) $('#pick').hidden = true; paint(); }
+function openPick(id) {
+  $('#pick').hidden = false; drawPick(); paint();
+  // 방금 누른 절이 단추에 가리면 그만큼 밀어 올린다. 절이 길면 첫 줄이 위로 넘어가지 않는 데까지만 민다.
+  const r = $(`.v[data-n="${nOf(id)}"]`, $('#page'))?.getBoundingClientRect();
+  if (!r) return;
+  const by = Math.min(r.bottom - $('#pick').getBoundingClientRect().top + 14, r.top - 72);
+  if (by > 0) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function drawPick(message) {
+  const t = T(), one = picked.length === 1 && verseOf(picked[0], langs()[0]);
+  $('#pickLabel').textContent = message ?? (one ? `${picked[0]} · ${refText(one.refs, langs()[0])}` : `${idLabel(picked)} · ${t.picked(picked.length)}`);
+  $$('#pick .dot').forEach(b => { b.setAttribute('aria-label', t.colors[b.dataset.c]); b.title = t.colors[b.dataset.c]; b.setAttribute('aria-pressed', picked.every(v => MARKS.hl[v]?.c === b.dataset.c)); });
+  $('#pickErase').textContent = t.erase; $('#pickErase').hidden = !picked.some(v => MARKS.hl[v]);
+  $('#pickBm').textContent = picked.every(v => MARKS.bm[v]) ? t.bmOff : t.bmOn;
+  $('#pickCopy').textContent = t.copy;
+}
+function setMark(kind, ids, value) {
+  for (const id of ids) {
+    if (!value) { delete MARKS[kind][id]; continue; }
+    const r = verseOf(id, langs()[0]).refs[0];
+    MARKS[kind][id] = { ...value, t: Date.now(), r: `${r.book} ${r.chapter}:${r.verse}` };
+  }
+  navigator.storage?.persist?.().catch(() => {});     // 브라우저가 스스로 지우지 않게 부탁한다
+  return store.set('marks', MARKS);
+}
+const finishPick = ok => (ok ? dropPick() : (paint(), drawPick(T().saveFail)));
+async function copyPick() {
+  const lines = langs().map(l => picked.map(id => plain(terms(verseOf(id, l).text))).join(' '));
+  const refs = refText(picked.flatMap(id => verseOf(id, langs()[0]).refs), langs()[0]);
+  try { await navigator.clipboard.writeText(`${lines.join('\n')}\n— ${DATA[langs()[0]].title} ${idLabel(picked)} (${refs})`); drawPick(T().copied); setTimeout(dropPick, 900); }
+  catch { drawPick(T().copyFail); }
+}
+
+// 목차 창의 책갈피와 하이라이트
+function drawMarks(kind) {
+  const t = T(), lang = langs()[0], box = $('#marksBody');
+  let ids = Object.keys(MARKS[kind]).filter(exists), top = '';
+  if (kind === 'bm') {
+    ids.sort((a, b) => MARKS.bm[b].t - MARKS.bm[a].t);
+    if (current !== 'preface') top = `<button class="btn find-more" id="bmHere">${t.bmHere}</button>`;
+  } else {
+    ids.sort(byText);
+    const used = COLORS.filter(c => ids.some(v => MARKS.hl[v].c === c));
+    if (!used.includes(colorOnly)) colorOnly = '';
+    if (used.length > 1) top = `<div class="chips"><button data-only="" aria-pressed="${!colorOnly}">${t.all}</button>${used.map(c => `<button class="dot" data-c="${c}" data-only="${c}" aria-label="${t.colors[c]}" aria-pressed="${c === colorOnly}"></button>`).join('')}</div>`;
+    if (colorOnly) ids = ids.filter(v => MARKS.hl[v].c === colorOnly);
+  }
+  box.innerHTML = top + (ids.length ? rowsHTML(ids.map(id => ({ id, tail: `<button class="x" data-remove="${id}" aria-label="${t.remove}" title="${t.remove}">✕</button>`,
+    html: `<span class="clip"${kind === 'hl' ? ` data-hl="${MARKS.hl[id].c}"` : ''}>${esc(plain(terms(verseOf(id, lang).text)))}</span>` })), lang) : `<p class="find-lead">${kind === 'bm' ? t.bmNone : t.hlNone}</p>`) +
+    (ids.length ? `<p class="find-count">${t.local}</p>` : '');
+}
+function showTab(tab) {
+  $$('#tocTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  $('#tocBody').hidden = tab !== 'toc'; $('#marksBody').hidden = tab === 'toc';
+  if (tab !== 'toc') { drawMarks(tab); $('#marksBody').scrollTop = 0; }
 }
 
 function applySettings() {
@@ -523,7 +631,8 @@ addEventListener('touchcancel', () => { touch = null; });
 
 // 목차와 설정
 $('#tocBtn').addEventListener('click', () => {
-  buildToc(); $('#toc').showModal();
+  buildToc(); if ($('#tocTabs')) showTab('toc');
+  $('#toc').showModal();
   $('#tocBody [aria-current]')?.scrollIntoView({ block: 'center' });
 });
 $('#setBtn').addEventListener('click', () => $('#settings').showModal());
@@ -535,7 +644,7 @@ $$('dialog').forEach(d => d.addEventListener('click', e => {
 let going = null;      // '읽던 자리'로 돌아가는 중
 if ($('#find')) {
   let timer = 0, composing = false;
-  $('#findBtn').addEventListener('click', () => { openFind(); seek(); });
+  $('#findBtn').addEventListener('click', () => { $('#findInput').value = ''; openFind(); seek(); });     // 빈 칸으로 열어 검색 기록을 보여 준다
   $('#findInput').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(seek, 150); });
   $('#findInput').addEventListener('compositionstart', () => { composing = true; });
   $('#findInput').addEventListener('compositionend', () => { composing = false; });
@@ -552,20 +661,79 @@ if ($('#find')) {
   $('#findBody').addEventListener('click', e => {
     const a = e.target.closest('a[data-v]'), b = e.target.closest('[data-q]');
     if (b) { $('#findInput').value = b.dataset.q; seek(); }
+    else if (e.target.closest('#forget')) { store.set('history', []); seek(); }
     else if (e.target.closest('.find-more')) drawRows($('#findBody'), rest.rows, rest.lang);
     else if (a && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
       e.preventDefault();
-      const all = a.closest('[data-all]')?.dataset.all;
-      jump(a.dataset.v, all ? all.split(' ') : undefined);
+      const id = a.dataset.v, list = store.get('history', []), old = a.dataset.h !== undefined && list.find(h => h.id === id);
+      const ids = old ? old.ids : a.closest('[data-all]')?.dataset.all.split(' ').filter(Boolean) ?? [];
+      const h = { q: old ? old.q : $('#findInput').value.trim(), id, ids: ids.length ? ids : [id] };
+      store.set('history', remember(list, h));
+      jump(id, h.ids);
     }
   });
   $('#backFind').addEventListener('click', () => openFind(false));
-  $('#backClose').addEventListener('click', () => { $('#back').hidden = true; });
+  $('#backClose').addEventListener('click', readOn);
   $('#backSpot').addEventListener('click', () => {
     $('#back').hidden = true;
     if (!origin) return;
     if (location.hash === href(origin.id)) { restoreSpot(origin); return; }
     going = origin; location.hash = href(origin.id);
+  });
+}
+
+// 절을 누르기: 한 번이면 고르고, 고른 절을 한 번 더 누르거나 길게 누르면 색과 책갈피 단추가 나온다.
+// 단추가 나와 있을 때 다른 절을 누르면 함께 고른다. 찾은 표시가 있으면 첫 번째 누름은 그것을 거두는 데 쓴다.
+if ($('#pick')) {
+  let press = 0, at = null, held = false;
+  const verseAt = e => { const v = !e.target.closest('a, button, .note') && e.target.closest('.v'); return v ? `${current}.${v.dataset.n}` : null; };
+  const lift = () => { clearTimeout(press); press = 0; };
+  $('#main').addEventListener('pointerdown', e => {
+    lift(); held = false;
+    const id = verseAt(e);
+    if (!id || e.pointerType === 'mouse' || !e.isPrimary) return;     // 마우스로는 글을 긁어 고를 수 있게 둔다
+    at = [e.clientX, e.clientY];
+    press = setTimeout(() => { held = true; readOn(); if (!picked.includes(id)) picked = $('#pick').hidden ? [id] : [...picked, id].sort(byText); openPick(id); }, 450);
+  });
+  $('#page').addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) lift(); });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, lift);
+  addEventListener('scroll', lift, { passive: true });
+  $('#page').addEventListener('contextmenu', e => { if (held || press) e.preventDefault(); });
+
+  $('#main').addEventListener('click', e => {
+    if (held) { held = false; return; }                               // 길게 누른 손을 뗀 것
+    if (e.target.closest('a, button, .note')) return;
+    if (e.detail > 1) getSelection().removeAllRanges(); else if (String(getSelection())) return;
+    if (readOn()) return;
+    const id = verseAt(e), open = !$('#pick').hidden;
+    if (!id) dropPick();
+    else if (open) { picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id].sort(byText); if (picked.length) openPick(id); else dropPick(); }
+    else if (picked.includes(id)) openPick(id);
+    else { picked = [id]; paint(); }
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && picked.length && !$('dialog[open]')) dropPick(); });
+  $('#pick').addEventListener('click', e => {
+    const c = e.target.closest('.dot')?.dataset.c;
+    if (c) finishPick(setMark('hl', picked, picked.every(v => MARKS.hl[v]?.c === c) ? null : { c }));
+  });
+  $('#pickErase').addEventListener('click', () => finishPick(setMark('hl', picked, null)));
+  $('#pickBm').addEventListener('click', () => finishPick(setMark('bm', picked, picked.every(v => MARKS.bm[v]) ? null : {})));
+  $('#pickCopy').addEventListener('click', copyPick);
+  $('#pickClose').addEventListener('click', dropPick);
+
+  $('#tocTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+  $('#marksBody').addEventListener('click', e => {
+    const kind = $('#tocTabs [aria-pressed="true"]').dataset.tab;
+    const a = e.target.closest('a[data-v]'), x = e.target.closest('[data-remove]'), only = e.target.closest('[data-only]');
+    if (x) { setMark(kind, [x.dataset.remove], null); paint(); drawMarks(kind); }
+    else if (only) { colorOnly = only.dataset.only; drawMarks(kind); }
+    else if (e.target.closest('#bmHere')) {
+      spotReady = true; saveSpot();
+      setMark('bm', [`${current}.${store.get('spot')?.n ?? 1}`], {}); paint(); drawMarks(kind);
+    } else if (a && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
+      e.preventDefault(); $('#back').hidden = true;
+      found = { hash: a.getAttribute('href'), ids: [a.dataset.v] }; visit(found.hash);
+    }
   });
 }
 
