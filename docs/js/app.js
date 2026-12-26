@@ -1,7 +1,7 @@
 // 넷이 전한 복음서 — 웹앱 프로토타입
 // 데이터: data/ko.json, data/ko-easy.json(쉬운말), data/en.json (형식은 ../gospel-out-of-four/data/README.md)
 
-import { BOOKS, parse, lookup, chapter, plain, words, search, snippet, ranges, remember } from './find.js?v=b79b060a';
+import { BOOKS, parse, lookup, chapter, plain, words, search, snippet, ranges, remember } from './find.js?v=7f831e41';
 
 // 올린 판의 번호와 본문 표시. tools/build_pages.py가 적어 넣고, 미리보기에서는 비어 있다.
 const { content: VERSION = '', dataset: { text: T_ = '' } = {} } = document.querySelector('meta[name="app-version"]') ?? {};
@@ -194,7 +194,7 @@ function verseHTML(v, lang, plan, lead = '') {
   const fns = notes.map(k => d.notes[k]).filter(Boolean);
   const body = `<span><b>${t.source}</b>${esc(refText(v.refs, lang))}</span>` +
     fns.map(f => `<span><b>${t.fn[f.type] ?? t.fn.a}</b>${noteText(f.text, lang)}</span>`).join('');
-  return `${lead}${html}\u2060<button class="mark${fns.length ? ' fn' : ''}" aria-expanded="false" aria-label="${t.note}" title="${t.note}">${fns.length ? '※' : '◦'}</button>` +
+  return `<span class="tx">${lead}${html}</span>\u2060<button class="mark${fns.length ? ' fn' : ''}" aria-expanded="false" aria-label="${t.note}" title="${t.note}">${fns.length ? '※' : '◦'}</button>` +
     `<span class="note" lang="${base(lang)}" hidden>${body}</span>`;
 }
 
@@ -253,7 +253,7 @@ function render(dir = 0) {
   const page = $('#page'), i = ORDER.indexOf(id), t = T();
   current = id; store.set('last', id);
   page.innerHTML = id === 'preface' ? prefaceHTML() : sectionHTML(id);
-  dropPick();
+  dropPick(); document.body.style.paddingBottom = '';
   page.className = 'page' + (dir > 0 ? ' in-next' : dir < 0 ? ' in-prev' : '');
 
   const prev = ORDER[i - 1], next = ORDER[i + 1];
@@ -476,7 +476,10 @@ function openPick(id) {
   // 방금 누른 절이 단추에 가리면 그만큼 밀어 올린다. 절이 길면 첫 줄이 위로 넘어가지 않는 데까지만 민다.
   const r = $(`.v[data-n="${nOf(id)}"]`, $('#page'))?.getBoundingClientRect();
   if (!r) return;
-  const by = Math.min(r.bottom - $('#pick').getBoundingClientRect().top + 14, r.top - 72);
+  const by = Math.min(r.bottom - (innerHeight - parseFloat(getComputedStyle($('#pick')).bottom) - $('#pick').offsetHeight) + 16, r.top - 72);     // 상자는 나타나는 동안 움직이므로 자리 잡을 곳으로 셈한다
+  // 글의 끝이라 더 밀 수 없으면 아래에 빈자리를 만든다. 상자를 닫을 때 글이 출렁이지 않도록 다른 단락으로 갈 때까지 둔다.
+  const lack = by - (document.documentElement.scrollHeight - innerHeight - scrollY);
+  if (lack > 0) document.body.style.paddingBottom = `${parseFloat(document.body.style.paddingBottom || 0) + Math.ceil(lack)}px`;
   if (by > 0) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 function drawPick(message) {
@@ -689,8 +692,21 @@ if ($('#find')) {
 // 단추가 나와 있을 때 다른 절을 누르면 함께 고른다. 찾은 표시가 있으면 첫 번째 누름은 그것을 거두는 데 쓴다.
 if ($('#pick')) {
   let press = 0, at = null, held = false;
-  const verseAt = e => { const v = !e.target.closest('a, button, .note') && e.target.closest('.v'); return v ? `${current}.${v.dataset.n}` : null; };
+  // 누른 절. 줄 사이나 절과 절 사이, 절 번호를 눌렀으면 가장 가까운 절로 본다.
+  const verseAt = e => {
+    if (e.target.closest('a, button, .note') || !e.target.closest('#page')) return null;
+    let v = e.target.closest('.v');
+    if (!v) {
+      let best = 22;
+      for (const el of $$('.v', $('#page'))) for (const r of el.getClientRects()) {
+        const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+        if (dx <= 30 && dy < best) { best = dy; v = el; }
+      }
+    }
+    return v ? `${current}.${v.dataset.n}` : null;
+  };
   const lift = () => { clearTimeout(press); press = 0; };
+  addEventListener('pointerdown', e => document.documentElement.classList.toggle('touch', e.pointerType === 'touch'), { capture: true, passive: true });
   $('#main').addEventListener('pointerdown', e => {
     lift(); held = false;
     const id = verseAt(e);
@@ -698,10 +714,10 @@ if ($('#pick')) {
     at = [e.clientX, e.clientY];
     press = setTimeout(() => { held = true; readOn(); if (!picked.includes(id)) picked = $('#pick').hidden ? [id] : [...picked, id].sort(byText); openPick(id); }, 450);
   });
-  $('#page').addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) lift(); });
+  $('#main').addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10) lift(); });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, lift);
   addEventListener('scroll', lift, { passive: true });
-  $('#page').addEventListener('contextmenu', e => { if (held || press) e.preventDefault(); });
+  $('#main').addEventListener('contextmenu', e => { if (held || press || (e.pointerType === 'touch' && !e.target.closest('a'))) e.preventDefault(); });
 
   $('#main').addEventListener('click', e => {
     if (held) { held = false; return; }                               // 길게 누른 손을 뗀 것

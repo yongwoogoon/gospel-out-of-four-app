@@ -7,6 +7,8 @@
   --accent: #5b4a2f;
   --jesus: #9a2b1c;            /* 벽돌색 */
   --hl-y: #fdefb0; --hl-p: #fbdde4; --hl-b: #d9e9f9; --hl-g: #dcf0d3;   /* 하이라이트 */
+  --hl-ink: #22201c; --hl-jesus: #8f2516; --hl-muted: #5f594f; --hl-accent: #5b4a2f;     /* 하이라이트 위의 글자 */
+  --hit-ring: #c77466;
   --note-bg: #f2eee4;
   --shadow: 0 6px 24px rgba(40, 30, 10, .12);
   --size: 1;
@@ -24,13 +26,13 @@
 :root[data-font="serif"] { --body: var(--serif); --body-en: var(--serif-en); }
 :root[data-theme="dark"] {
   --bg: #17161a; --surface: #201f24; --ink: #e9e6df; --muted: #9a958b; --line: #34323a;
-  --accent: #d9c9a8; --jesus: #ea8f7b; --hl-y: #423808; --hl-p: #4e2535; --hl-b: #1c3550; --hl-g: #213b23; --note-bg: #25242a; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  --accent: #d9c9a8; --jesus: #ea8f7b; --hl-y: #d9c264; --hl-p: #dba0b4; --hl-b: #93b8dc; --hl-g: #9cc793; --hl-ink: #1b1a17; --hl-jesus: #7d1a0c; --hl-muted: #4a463e; --hl-accent: #4a2c10; --hit-ring: #ea8f7b; --note-bg: #25242a; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
     --bg: #17161a; --surface: #201f24; --ink: #e9e6df; --muted: #9a958b; --line: #34323a;
-    --accent: #d9c9a8; --jesus: #ea8f7b; --hl-y: #423808; --hl-p: #4e2535; --hl-b: #1c3550; --hl-g: #213b23; --note-bg: #25242a; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+    --accent: #d9c9a8; --jesus: #ea8f7b; --hl-y: #d9c264; --hl-p: #dba0b4; --hl-b: #93b8dc; --hl-g: #9cc793; --hl-ink: #1b1a17; --hl-jesus: #7d1a0c; --hl-muted: #4a463e; --hl-accent: #4a2c10; --hit-ring: #ea8f7b; --note-bg: #25242a; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
 }
@@ -97,7 +99,7 @@ h1 .sub { display: block; font-size: .7em; font-weight: 500; color: var(--muted)
 .page p { margin: 0 0 1.05em; text-align: justify; }
 
 .vn { font-family: var(--sans); font-size: calc(var(--mark) * .85); font-weight: 600; color: var(--muted); margin-right: .28em; vertical-align: .55em; line-height: 0; user-select: none; }
-.v.hit { background: color-mix(in srgb, var(--jesus) 12%, transparent); border-radius: 4px; }
+.v.hit .tx { background: color-mix(in srgb, var(--jesus) 14%, transparent); border-radius: 4px; }
 
 /* 본문의 표시 */
 :root[data-red="on"] .j { color: var(--jesus); }
@@ -280,27 +282,33 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); }
 }
 
 /* ── 절 고르기, 하이라이트, 책갈피 ─────────── */
-.v { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-/* 손가락으로 길게 누르면 색 단추가 나오므로, 글자 고르기는 끈다. 복사는 단추로 한다. */
-@media (pointer: coarse) {
-  .v { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  .v .note { -webkit-user-select: text; user-select: text; }
-}
+/* .v는 절 전체, .tx는 그 안의 글(기호와 주석은 빼고)이다. 색은 글에만 칠한다. */
+.v { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.v, .tx { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* 손가락으로는 길게 눌러 색 단추를 부르므로, 글자 고르기를 화면 전체에서 끈다. 일부만 끄면 빈 곳을 눌렀을 때 가까운 글이 골라진다.
+   복사는 단추로 한다. .touch는 마우스와 터치를 함께 쓰는 기기에서 손가락을 댔을 때 js/app.js가 단다. */
+.touch body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) { body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
+input { -webkit-user-select: text; user-select: text; }
 [data-hl="y"], .dot[data-c="y"] { --hl: var(--hl-y); }
 [data-hl="p"], .dot[data-c="p"] { --hl: var(--hl-p); }
 [data-hl="b"], .dot[data-c="b"] { --hl: var(--hl-b); }
 [data-hl="g"], .dot[data-c="g"] { --hl: var(--hl-g); }
-.v[data-hl] { background: var(--hl); border-radius: 4px; }
-.v.hit[data-hl] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--jesus) 45%, transparent); }
-.v.sel { border-radius: 4px; box-shadow: 0 0 0 2px var(--accent); }
-.v.sel:not([data-hl]) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.v[data-hl] .tx { background: var(--hl); border-radius: 4px; color: var(--hl-ink); --ink: var(--hl-ink); --jesus: var(--hl-jesus); --muted: var(--hl-muted); --accent: var(--hl-accent); }
+.v.hit[data-hl] .tx { box-shadow: 0 0 0 2px var(--hit-ring); }
+/* 고른 절: 칠하지 않고 테두리만 두른다 */
+.v.sel.pv, .v.sel:not(.pv) .tx { outline: 2px solid color-mix(in srgb, var(--accent0) 75%, transparent); outline-offset: 2px; border-radius: 4px; }
+:root { --accent0: var(--accent); }
 /* 책갈피: 절 번호 아래의 작은 띠 */
 .v.bm .pv-n::after, .v.bm .vn::after { content: ""; width: 8px; height: 12px; background: var(--jesus); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%); }
 .v.bm .pv-n::after { position: absolute; right: 0; bottom: -7px; }
 .v.bm .vn::after { display: inline-block; margin-left: 3px; vertical-align: -2px; }
 
-.pick { position: fixed; z-index: 16; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 16px); padding: 6px 8px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+/* 화면 아래에서 4분의 1쯤 올려, 위쪽 절을 읽다가 눌러도 눈에 들어오게 한다 */
+.pick { position: fixed; z-index: 16; left: 50%; bottom: calc(clamp(16px, 27vh, 280px) + env(safe-area-inset-bottom)); animation: pickIn .2s ease-out; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 16px); padding: 6px 8px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
 .pick[hidden] { display: none; }
+@keyframes pickIn { from { opacity: 0; transform: translate(-50%, 14px) scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .pick { animation: none; } }
 .pick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 8px; font-size: 13px; color: var(--muted); }
 .pick-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; }
@@ -309,7 +317,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .pick-row button[hidden] { display: none; }
 .dot { position: relative; width: 40px; height: 40px; flex: none; }
 .dot::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--hl); border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
-.dot[aria-pressed="true"]::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.dot[aria-pressed="true"]::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: var(--hl-ink); }
 
 /* 목차 창의 목록 */
 #toc .rows { width: 100%; }
@@ -318,7 +326,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .with-tail a { flex: 1; min-width: 0; }
 .with-tail .x { flex: none; font-size: 13px; }
 .rows .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.rows .clip[data-hl] { background: var(--hl); border-radius: 4px; padding: 1px 6px; margin-left: -6px; }
+.rows .clip[data-hl] { background: var(--hl); color: var(--hl-ink); border-radius: 4px; padding: 1px 6px; margin-left: -6px; }
 .rows .chips .dot { min-width: 0; padding: 0; border: 0; }
 .chips button[data-only=""][aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 #tocTabs button { padding: 0 11px; }
